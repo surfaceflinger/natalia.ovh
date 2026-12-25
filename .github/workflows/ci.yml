@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -37,3 +37,32 @@ jobs:
           upstream-cache-filter: true
 
       - run: nix flake check --print-build-logs
+
+      - run: nix build --print-build-logs
+
+      - name: Stage Pages artifact
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        # Copy out of /nix/store with normal permissions so Pages extracts cleanly.
+        run: cp -rL --no-preserve=mode result _site
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    name: deploy to github pages
+    needs: build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write # publish artifact to GitHub Pages
+      id-token: write # mint OIDC token for Pages deployment
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
