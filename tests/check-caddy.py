@@ -215,13 +215,6 @@ class CaddyNegotiationTests(unittest.TestCase):
 
     def test_explicit_markdown_requests(self):
         """Clients that prefer text/markdown receive the Markdown mirrors."""
-
-        # What this checks: `Accept: text/markdown, text/html` (equal weights) on `/`
-        # rewrites to `/index.md` with Markdown Content-Type, Vary, and Link headers.
-        # Why it matters: AI agents and Markdown-first clients ask for Markdown and expect
-        # plain Markdown back, plus a Link header pointing to /llms.txt.
-        # What it prevents: serving HTML to a Markdown-preferring client, wrong Content-Type
-        # triggering download or HTML rendering, or missing Vary causing cache mix-ups.
         self.assert_negotiation(
             path="/",
             accept="text/markdown, text/html",
@@ -230,24 +223,11 @@ class CaddyNegotiationTests(unittest.TestCase):
             vary={"Accept", "Accept-Encoding"},
             link=True,
         )
-
-        # What this checks: mixed-case media type and uppercase `Q=0.9` without trailing
-        # slash on `/contact` still negotiate to `/contact.md`.
-        # Why it matters: HTTP media types and parameter names are case-insensitive and
-        # browsers/clients vary in formatting.
-        # What it prevents: a case-sensitive parser missing `Text/Markdown` or `Q=`.
         self.assert_negotiation(
             path="/contact",
             accept="Text/Markdown;Q=0.9, text/html;q=0.8",
             upstream_path="/contact.md",
         )
-
-        # What this checks: `/blog/` negotiates to `/blog.md` and carries the
-        # `Link: </llms.txt>` discovery header.
-        # Why it matters: /blog.md is Hugo's custom blog index format, and readers need
-        # to find the full llms.txt index.
-        # What it prevents: mapping /blog/ to a nonexistent `/blog/index.md` or losing
-        # the Link header on the blog section.
         self.assert_negotiation(
             path="/blog/",
             accept="text/markdown",
@@ -255,12 +235,6 @@ class CaddyNegotiationTests(unittest.TestCase):
             vary={"Accept", "Accept-Encoding"},
             link=True,
         )
-
-        # What this checks: a post URL `/blog/post/` with `Accept: text/markdown` rewrites
-        # to flat `/blog/post.md` (not `/blog/post/index.md`).
-        # Why it matters: Hugo's Markdown output uses ugly URLs (`post.md` next to
-        # `post/index.html`), not `post/index.md`.
-        # What it prevents: a rewrite rule assuming trailing `/index.md` for posts.
         self.assert_negotiation(
             path="/blog/post/",
             accept="text/markdown",
@@ -269,13 +243,6 @@ class CaddyNegotiationTests(unittest.TestCase):
 
     def test_html_when_markdown_unwanted(self):
         """Clients that forbid Markdown or prefer HTML receive HTML, still with Vary."""
-
-        # What this checks: `text/markdown;q=0` explicitly refuses Markdown and serves
-        # `/blog/` HTML while keeping Vary: Accept and Accept-Encoding.
-        # Why it matters: `q=0` means "not acceptable" in HTTP; serving Markdown anyway
-        # violates the client's stated preferences, and Vary is still required on HTML.
-        # What it prevents: ignoring `q=0` or omitting Vary: Accept on HTML responses so
-        # shared caches serve cached Markdown to browsers (or HTML to agents).
         self.assert_negotiation(
             path="/blog/",
             accept="text/markdown;q=0",
@@ -283,34 +250,16 @@ class CaddyNegotiationTests(unittest.TestCase):
             vary={"Accept", "Accept-Encoding"},
             link=True,
         )
-
-        # What this checks: Markdown q=0.7 loses to HTML at its default q=1.
-        # Why it matters: default q weight is 1 when omitted; HTML is preferred whenever
-        # its weight is higher than Markdown's.
-        # What it prevents: treating the mere presence of `text/markdown` as an override
-        # even when the client gave it a lower weight.
         self.assert_negotiation(
             path="/blog/post/",
             accept="text/markdown;q=0.7, text/html",
             upstream_path="/blog/post/",
         )
-
-        # What this checks: `*/*;q=1` (accept anything at full weight) beats Markdown at
-        # q=0.2 and serves HTML.
-        # Why it matters: `*/*` includes HTML, and HTML's effective weight through the
-        # wildcard is 1, which outranks Markdown's explicit 0.2.
-        # What it prevents: treating `*/*` as weight 0 (or ignoring it) and serving
-        # Markdown to generic clients that actually prefer higher-weight formats.
         self.assert_negotiation(
             path="/",
             accept="text/markdown;q=0.2, */*;q=1",
             upstream_path="/",
         )
-
-        # What this checks: `text/*;q=0.9` gives HTML weight 0.9 (overriding `*/*;q=0`),
-        # so HTML beats Markdown at q=0.5.
-        # Why it matters: `text/*` covers `text/html` and is more specific than `*/*`.
-        # What it prevents: looking only at `*/*` and wrongly concluding HTML is forbidden.
         self.assert_negotiation(
             path="/",
             accept="text/markdown;q=0.5, text/*;q=0.9, */*;q=0",
@@ -319,25 +268,12 @@ class CaddyNegotiationTests(unittest.TestCase):
 
     def test_specific_types_beat_wildcards(self):
         """Specific media ranges override wildcard weights when HTML has lower weight."""
-
-        # What this checks: `text/html;q=0.1` gives HTML weight 0.1 even though `*/*;q=1`
-        # exists, so Markdown at q=0.5 wins and is served.
-        # Why it matters: this is the classic browser pattern with tuned weights
-        # (`text/html` explicitly weighted low while `*/*` stays high).
-        # What it prevents: a naive parser using `*/*;q=1` for HTML's weight and wrongly
-        # serving HTML to a client that explicitly de-prioritized text/html.
         self.assert_negotiation(
             path="/",
             accept="text/markdown;q=0.5, text/html;q=0.1, */*;q=1",
             upstream_path="/index.md",
             content_type=MARKDOWN_TYPE,
         )
-
-        # What this checks: `text/*;q=0.1` also overrides `*/*;q=1` for HTML because
-        # `text/*` is more specific than `*/*`, letting Markdown q=0.5 win.
-        # Why it matters: RFC 9110 content negotiation ranks by specificity first when
-        # determining a media type's precedence weight.
-        # What it prevents: treating `*/*` as more authoritative than `text/*`.
         self.assert_negotiation(
             path="/",
             accept="text/markdown;q=0.5, text/*;q=0.1, */*;q=1",
@@ -347,45 +283,20 @@ class CaddyNegotiationTests(unittest.TestCase):
 
     def test_malformed_weights_fall_back_to_html(self):
         """Invalid or empty q parameter values never produce Markdown or crash."""
-
-        # What this checks: `text/markdown;q=abc` (non-numeric weight) is not treated as
-        # a valid Markdown request; HTML is served instead.
-        # Why it matters: HTTP clients sometimes send malformed Accept headers; negotiation
-        # must fail safe to HTML rather than erroring or serving the wrong format.
-        # What it prevents: `double()` conversion crashes or treating invalid q as 1.0.
         self.assert_negotiation(
             path="/", accept="text/markdown;q=abc", upstream_path="/"
         )
-
-        # What this checks: `text/html;q=` (empty weight value) makes the header invalid
-        # so the site falls back to HTML rather than trusting `text/markdown;q=1`.
-        # Why it matters: if HTML's weight cannot be parsed reliably, guessing could
-        # return Markdown to a browser that actually wants HTML.
-        # What it prevents: partial parsing that ignores a broken HTML weight and returns
-        # Markdown just because `text/markdown;q=1` looked valid on its own.
         self.assert_negotiation(
             path="/", accept="text/markdown;q=1, text/html;q=", upstream_path="/"
         )
 
     def test_quoted_parameters_do_not_confuse_parser(self):
         """Commas inside quoted header parameters never split media types."""
-
-        # What this checks: `text/html;foo="a,text/markdown,b"` contains the literal text
-        # `text/markdown` inside a quoted parameter, not as a separate media range.
-        # Why it matters: naive string splitting on commas would see a fake
-        # `text/markdown` entry and serve Markdown to an HTML-only client.
-        # What it prevents: substring/split-based Accept sniffing.
         self.assert_negotiation(
             path="/",
             accept='text/html;foo="a,text/markdown,b"',
             upstream_path="/",
         )
-
-        # What this checks: escaped quotes `\"` inside a quoted parameter value keep the
-        # string quoted so the comma after it is not treated as a media separator.
-        # Why it matters: quoted-string escaping in HTTP headers makes `"` appear as `\"`;
-        # a naive quote toggle stops at the first `"` and misparses the rest.
-        # What it prevents: broken state machines that mishandle `\"` inside quotes.
         self.assert_negotiation(
             path="/",
             accept='text/html;note="a\\",text/markdown,hi\\""',
@@ -394,13 +305,6 @@ class CaddyNegotiationTests(unittest.TestCase):
 
     def test_direct_markdown_url(self):
         """Direct .md URLs keep their Markdown Content-Type and are not rewritten."""
-
-        # What this checks: requesting `/blog/post.md` directly with `Accept: text/html`
-        # (like a browser opening a `.md` link from a page) serves `/blog/post.md` with
-        # `Content-Type: text/markdown; charset=utf-8`.
-        # Why it matters: `.md` links on pages must display or download as Markdown, not
-        # be double-rewritten to `.md.md` or served as HTML just because the browser asked.
-        # What it prevents: rewriting already-Markdown paths, or missing text/markdown MIME type.
         self.assert_negotiation(
             path="/blog/post.md",
             accept="text/html",
@@ -410,13 +314,6 @@ class CaddyNegotiationTests(unittest.TestCase):
 
     def test_slugs_with_reserved_characters(self):
         """Slugs with reserved characters such as # are not forced into flat .md rewrites."""
-
-        # What this checks: `/blog/C%23-notes/` (URL-encoded `#`) is NOT rewritten to a
-        # `.md` file and reaches the origin as `/blog/C%23-notes/`.
-        # Why it matters: the page matcher excludes `.`, `?`, and `#` in slug segments so
-        # only simple flat slugs map to `<slug>.md`.
-        # What it prevents: rewriting a slug with an excluded character into an invalid
-        # upstream URL or turning part of a slug into a fragment/query.
         self.assert_negotiation(
             path="/blog/C%23-notes/",
             accept="text/markdown",
@@ -425,13 +322,6 @@ class CaddyNegotiationTests(unittest.TestCase):
 
     def test_static_assets_never_negotiate(self):
         """Non-page paths like CSS, JS, images, and feeds never rewrite to .md."""
-
-        # What this checks: `/assets/css/main.css` with `Accept: text/markdown` is passed
-        # straight to the origin as `/assets/css/main.css`.
-        # Why it matters: browsers send varied Accept headers (and `*/*`) for CSS, fonts,
-        # scripts, and images; rewriting `/assets/...` to `.md` would break site styling
-        # and scripts for Markdown-preferring clients.
-        # What it prevents: overly broad page matching catching asset or feed paths.
         self.assert_negotiation(
             path="/assets/css/main.css",
             accept="text/markdown",

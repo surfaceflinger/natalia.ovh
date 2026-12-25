@@ -8,7 +8,8 @@
 - Do not write posts in the user's voice. Keep test content out of `content/blog/`. An empty blog is intentional.
 - Never run Firefox. Use `/nix/store/*chromium*/bin/chromium --headless=new --no-sandbox` with a fresh `--user-data-dir` under `/tmp/opencode`, away from the user's browser.
 - Back up SVGs before editing. Keep `bow.svg` and `trim.svg` hand-maintained.
-- Keep `README.md` short and calm, with lowercase headings. Keep the site static, with no `package.json`.
+- Keep `README.md` short and calm, with lowercase headings. Keep `ARCHITECTURE.md` concise and accurate. Keep the site static, with no `package.json`. Root `LICENSE` is The Unlicense.
+- Favor maintainer readability over line count: use plain domain names (no cryptic shorthand mixins or one-letter helpers), inline 1-2 use wrappers unless they mark a domain step, I/O, or facade boundary, unpack dense one-liners into named steps, keep `Caddyfile`'s `@markdown` CEL as a documented facade, write 1-line why/invariant comments only (no boilerplate prose), and keep tests behavior-focused without `# What/Why/Prevents` repetition.
 
 ## Build and preview
 

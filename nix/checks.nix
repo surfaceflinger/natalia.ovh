@@ -38,10 +38,6 @@ let
   ]);
 in
 {
-  # What this checks: age boundary math, plus rendered HTML, Markdown exports, RSS, sitemap,
-  # structured data, donation rows, and shortcode behavior on both production and fixture sites.
-  # Why it matters: catching publishing, escaping, or privacy regressions offline before deploy.
-  # What it prevents: broken links, draft leaks, or invalid metadata shipping.
   site =
     runCommand "check-site"
       {
@@ -59,10 +55,6 @@ in
         touch "$out"
       '';
 
-  # What this checks: real HTTP requests to Caddy configured by ../Caddyfile negotiate Markdown
-  # only when Accept weights allow it, and preserve Vary, Link, and Content-Type headers.
-  # Why it matters: Caddy sits between visitors and GitHub Pages, so its rewrites are live.
-  # What it prevents: caches serving Markdown to browsers, broken `.md` paths, or header loss.
   caddy =
     runCommand "check-caddy"
       {
@@ -76,9 +68,6 @@ in
         touch "$out"
       '';
 
-  # What this checks: GitHub Actions workflows and Dependabot config pass zizmor's security audit.
-  # Why it matters: CI jobs handle tokens and third-party code; insecure workflow steps leak secrets.
-  # What it prevents: unpinned action tags, excessive permissions, or template-injection in shell steps.
   zizmor = runCommand "check-zizmor" { nativeBuildInputs = [ zizmor ]; } ''
     zizmor --offline --strict-collection ${../.github}/workflows/* ${../.github}/dependabot.yml
     touch "$out"

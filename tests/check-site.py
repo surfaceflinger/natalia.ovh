@@ -155,13 +155,6 @@ class AgeCalculationTests(unittest.TestCase):
 
     def test_birthday_boundary(self):
         """The displayed age flips from 23 to 24 at 00:00:00 on May 1."""
-
-        # What this checks: age.nix returns 23 at 2026-04-30 23:59:59 and 24 at
-        # 2026-05-01 00:00:00 (each case's `actual` was computed by Nix's age.nix).
-        # Why it matters: age is computed from Git's latest commit date (YYYYMMDDHHMMSS)
-        # against nat's chosen privacy reference birthday of May 1, 2002.
-        # What it prevents: off-by-one age errors (e.g. `<=` vs `<` on monthDay "0501",
-        # or month/day swapped) around the exact midnight birthday boundary.
         for case in self.age_cases:
             with self.subTest(boundary=case["label"]):
                 self.assertEqual(case["actual"], case["expected"], msg=case["label"])
@@ -176,11 +169,7 @@ class SiteContractTests(unittest.TestCase):
 
     @property
     def page_samples(self):
-        """Non-post pages from production plus post pages from the fixture build.
-
-        Non-post pages use identical templates and URLs in both builds, so checking them
-        once avoids duplicate work; posts only exist in the fixture build.
-        """
+        """Non-post pages from production plus post pages from the fixture build."""
         non_post_pages = ["/", "/blog/", "/contact/", "/404.html"]
         return [(self.production, path) for path in non_post_pages] + [
             (self.fixture, path) for path in self.fixture.post_urls
@@ -196,21 +185,9 @@ class SiteContractTests(unittest.TestCase):
                 schema_type = site.expected_page_types[url_path]
                 expected_url = site.base_url + url_path
 
-                # What this checks: the page has a <link rel="canonical"> pointing to
-                # its own public URL, and its JSON-LD node describes that same URL.
-                # Why it matters: search engines use canonical and structured-data URLs
-                # to decide which address to index and show in results.
-                # What it prevents: preview cards or search results linking to the wrong
-                # domain, localhost preview URLs leaking to production, or mismatched IDs.
                 self.assertIsNotNone(canonical, 'missing <link rel="canonical"> tag')
                 self.assertEqual(canonical["href"], expected_url)
                 self.assertEqual(node["url"], expected_url)
-
-                # What this checks: structured data uses the right schema.org @type for
-                # home, blog index, contact, 404, and posts.
-                # Why it matters: each page kind has a specific meaning to crawlers.
-                # What it prevents: a 404 or listing page being indexed as an article, or
-                # a regular page losing its schema type during template refactors.
                 self.assertEqual(node["@type"], schema_type)
 
     def test_social_preview_cards(self):
@@ -222,13 +199,6 @@ class SiteContractTests(unittest.TestCase):
                 og = doc.select_one('meta[property="og:image"]')
                 icon_path = "/assets/img/icon-512.png"
 
-                # What this checks: every non-draft page uses twitter:card="summary" and
-                # advertises og:image pointing at /assets/img/icon-512.png, and that file
-                # exists inside the build output.
-                # Why it matters: compact summary cards give clean link previews without
-                # per-page banner generation, and a 404 og:image breaks embeds.
-                # What it prevents: reverting to summary_large_image, pointing og:image
-                # at a missing file, or dropping icon-512.png from the build.
                 self.assertIsNotNone(card, "missing twitter:card meta tag")
                 self.assertEqual(card["content"], "summary")
                 self.assertIsNotNone(og, "missing og:image meta tag")
@@ -246,12 +216,6 @@ class SiteContractTests(unittest.TestCase):
                 mirror_url_path = site.markdown_mirror_url(url_path)
                 link = doc.select_one('link[rel="alternate"][type="text/markdown"]')
 
-                # What this checks: <link rel="alternate" type="text/markdown"> points
-                # to the matching .md URL and that .md file exists starting with "# ".
-                # Why it matters: LLMs and agents discover the clean Markdown version
-                # of a page through this alternate link.
-                # What it prevents: dead .md links after changing Caddy rewrite rules
-                # or Hugo's ugly URLs / baseName settings.
                 self.assertIsNotNone(link, "missing Markdown alternate link")
                 self.assertEqual(link["href"], site.base_url + mirror_url_path)
                 mirror = site.read_url_file(mirror_url_path)
@@ -259,13 +223,6 @@ class SiteContractTests(unittest.TestCase):
                     mirror.startswith("# "),
                     msg=f"Mirror does not start with a heading: {mirror[:80]!r}",
                 )
-
-                # What this checks: a post's Markdown mirror prints the exact same
-                # publication date as the HTML page's <time datetime="...">.
-                # Why it matters: people reading the .md version should see when the
-                # post was published, matching the web page.
-                # What it prevents: losing the date line or formatting it differently
-                # when page.markdown is refactored.
                 if site is self.fixture:
                     _title_line, date_line = post_mirror_title_and_date(mirror)
                     self.assertEqual(date_line, doc.time["datetime"])
@@ -279,22 +236,11 @@ class SiteContractTests(unittest.TestCase):
                 latest = markdown_section(home_md, "Latest posts")
                 listing = markdown_section(blog_md, "Posts")
 
-                # What this checks: an empty production blog omits both post-list sections.
-                # Why it matters: the real blog is intentionally empty until nat writes a
-                # post; an empty "Latest posts" heading would look broken on the homepage.
-                # What it prevents: rendering an empty "Latest posts" or "Posts" section
-                # when there are no posts to show.
                 if site is self.production:
                     self.assertIsNone(latest)
                     self.assertIsNone(listing)
                     continue
 
-                # What this checks: the homepage's "## Latest posts" list is literally the
-                # first three lines of /blog/'s "## Posts" list.
-                # Why it matters: both lists are generated from the same post collection
-                # and should never disagree about dates, titles, or URLs.
-                # What it prevents: homepage Markdown drifting from the blog Markdown
-                # (for example sorting one by lastmod and the other by date).
                 self.assertIsNotNone(latest)
                 self.assertIsNotNone(listing)
                 self.assertEqual(latest.splitlines(), listing.splitlines()[:3])
@@ -303,11 +249,6 @@ class SiteContractTests(unittest.TestCase):
         """The production feed contains no items while the blog is empty."""
         site = self.production
         items = ET.parse(site.root / "rss.xml").findall("./channel/item")
-
-        # What this checks: rss.xml has zero <item> entries on the production build.
-        # Why it matters: the real blog is intentionally empty, so the RSS feed must
-        # also be empty until nat publishes a post.
-        # What it prevents: feed items from non-blog pages or stale fixture content.
         self.assertEqual(items, [])
 
     def test_sitemap_membership(self):
@@ -323,13 +264,7 @@ class SiteContractTests(unittest.TestCase):
                     for path in site.expected_page_types
                     if path != "/404.html"
                 }
-
-                # What this checks: every <loc> in sitemap.xml is one of our real public
-                # non-404 pages. (Subset, not equality, so `sitemap.disable = true` works.)
-                # Why it matters: crawlers follow sitemap.xml to discover pages; a dead URL
-                # there wastes crawl budget and triggers search-console errors.
-                # What it prevents: unrendered link-only posts, drafts, or 404.html from
-                # being submitted to search engines.
+                # Subset (not equality) so posts with sitemap.disable = true stay excluded.
                 self.assertLessEqual(sitemap_urls, allowed_urls)
 
     def test_age_replacement(self):
@@ -341,13 +276,6 @@ class SiteContractTests(unittest.TestCase):
                     site.read_url_file("/index.md"),
                     site.read_url_file("/llms.txt"),
                 ]
-
-                # What this checks: all three public versions of the bio (index.html,
-                # index.md, llms.txt) contain "<age>-year-old" instead of AGE_VALUE.
-                # Why it matters: readers and LLM tools read different formats of the bio,
-                # and seeing a literal "AGE_VALUE-year-old" placeholder looks broken.
-                # What it prevents: one template forgetting to substitute age.txt or using
-                # an off-by-one year after a change to nix/age.nix.
                 for text in texts:
                     self.assertIn(f"{site.expected_age}-year-old", text)
 
@@ -357,12 +285,6 @@ class SiteContractTests(unittest.TestCase):
         contact = site.html("/contact/")
         rows = contact.select(".tips li")
 
-        # What this checks: the page keeps the `#hearts-tips` anchor ID and lists
-        # monero, bitcoin, litecoin, and ethereum in that order.
-        # Why it matters: the repo rules and external references depend on the
-        # #hearts-tips anchor, and tip order/identity is fixed.
-        # What it prevents: accidentally dropping or renaming the anchor ID when
-        # editing Markdown headings, or silently reordering donation methods.
         heading_ids = [h["id"] for h in contact.select("h2[id]")]
         self.assertIn(
             "hearts-tips",
@@ -372,27 +294,11 @@ class SiteContractTests(unittest.TestCase):
         self.assertEqual([tip["coin"] for tip in site.tips], DONATION_COINS)
         self.assertEqual(len(rows), len(site.tips))
 
-        # What this checks: each <li> row displays the right coin name, exposes the
-        # full address in data-copy for the JS button, and links to `coin:address`.
-        # Why it matters: copy buttons copy `data-copy` and wallet apps open `href`;
-        # the visible text is intentionally shortened and cannot be clicked raw.
-        # What it prevents: copying a truncated `...` string, opening an invalid
-        # payment URI scheme, or mismatching the coin label with the address below.
         for row, tip in zip(rows, site.tips, strict=True):
             coin, address = tip["coin"], tip["address"]
             self.assertEqual(row.select_one(".coin").text, coin)
             self.assertEqual(row.select_one(".addr-row")["data-copy"], address)
             self.assertEqual(row.a["href"], f"{coin}:{address}")
-
-            # What this checks: the anchor text is the full address only for ENS
-            # (natpilled.eth), otherwise `first10...last10`; full hex addresses live
-            # in the hover tooltip `title`.
-            # Why it matters: hex addresses are 40+ characters and wrap horribly,
-            # whereas a readable ENS name should stay intact. Full values remain
-            # reachable via tooltip, copy button, and plain-text outputs.
-            # What it prevents: truncating the ENS name, hiding the full hex address
-            # from every mouse-over/JS-less affordance, or showing a half-truncated
-            # string that differs from what gets copied.
             self.assertEqual(row.a.get("title", row.a.text), address)
             self.assertEqual(row.a.text, display_address(coin, address))
 
@@ -406,12 +312,6 @@ class SiteContractTests(unittest.TestCase):
         for tip in site.tips:
             entry = f"- {tip['coin']}: `{tip['address']}`"
             for text in texts:
-                # What this checks: each coin has a `- coin: \`full_address\`` line
-                # in both plain-text exports.
-                # Why it matters: LLM agents and text-only tools reading contact.md
-                # or llms.txt cannot run JS or hover for tooltips to find addresses.
-                # What it prevents: truncating addresses in Markdown exports or
-                # dropping a coin from llms.txt.
                 self.assertIn(entry, text)
 
     def test_discovery_manifests_and_robots(self):
@@ -556,31 +456,13 @@ class FixtureSiteTests(unittest.TestCase):
         """Drafts and non-rendering posts produce no files or exported text."""
         site = self.fixture
         blog = site.root / "blog"
-
-        # Published fixtures are:
-        # - 2026-12-10-Zażółć_Test.md with slug = "zazolc-test" -> zazolc-test.md
-        # - bundle/index.md with slug = "custom" -> custom.md
-        # - older.md (no slug) -> older.md
-        # - oldest.md with slug = "c++" -> c++.md
-        # Draft fixtures are draft.md, quoted-draft.md, and not-rendered.md.
         published_slugs = {"zazolc-test", "custom", "older", "c++"}
 
-        # What this checks: only those four slugs have a top-level .md file and an
-        # index.html directory under /blog/.
-        # Why it matters: Hugo page bundles can publish files even when not listed.
-        # What it prevents: draft posts (both `draft = true` and `"draft" = true`) or
-        # [build] render = "never" posts leaving HTML or Markdown files behind.
         self.assertEqual({p.stem for p in blog.glob("*.md")}, published_slugs)
         self.assertEqual(
             {p.parent.name for p in blog.glob("*/index.html")},
             published_slugs,
         )
-
-        # What this checks: the body text "Unpublished body." never appears in any
-        # listing, feed, or LLM summary.
-        # Why it matters: file-level filtering alone could still let excluded titles or
-        # excerpts leak through metadata JSON, RSS, or Markdown lists.
-        # What it prevents: private draft text leaking into llms.txt, blog.md, or rss.xml.
         for url_path in ("/index.md", "/blog.md", "/llms.txt", "/rss.xml"):
             self.assertNotIn("Unpublished body.", site.read_url_file(url_path))
 
@@ -588,13 +470,6 @@ class FixtureSiteTests(unittest.TestCase):
         """`{{< ref >}}` in the bio resolves to one clean absolute URL in Markdown and llms.txt."""
         site = self.fixture
         link = f"[Test biography]({site.base_url}/contact/#hearts-tips)"
-
-        # What this checks: the `[Test biography]({{< ref "/contact#hearts-tips" >}})` line
-        # in tests/fixtures/_index.md becomes a single full URL in index.md and llms.txt.
-        # Why it matters: the bio is HTML on the homepage and converted back to Markdown in
-        # index.md and llms.txt via HTMLToMarkdown.
-        # What it prevents: the link hook doubling the absolute URL into
-        # `https://natalia.ovh/https://natalia.ovh/contact/...` or leaving `/contact/` relative.
         self.assertIn(link, site.read_url_file("/llms.txt"))
         self.assertIn(link, site.read_url_file("/index.md"))
 
@@ -614,14 +489,6 @@ class FixtureSiteTests(unittest.TestCase):
             f"{site.base_url}/blog/custom/a%29+&b.txt",
             f"{site.base_url}/blog/c++/",
         }
-
-        # What this checks: every kind of link used in post bodies appears with its full
-        # absolute URL among links extracted from RSS <description> HTML.
-        # Why it matters: RSS items render outside the site origin in feed readers, so
-        # relative links break, and shortcode URLs are embedded inside Goldmark link hrefs.
-        # What it prevents: the `.markdown` render hook being selected for RSS (or vice
-        # versa) and resolving absolute shortcode URLs as relative to the post permalink,
-        # producing `https://natalia.ovh/blog/post/https://natalia.ovh/...`.
         self.assertEqual(
             expected - feed_links,
             set(),
@@ -632,10 +499,7 @@ class FixtureSiteTests(unittest.TestCase):
         """Titles and descriptions keep literal punctuation in Markdown post lists."""
         site = self.fixture
         base = site.base_url
-
-        # These strings are written out literally on purpose (not computed from Hugo's
-        # parser) so that if front-matter or HTML-to-Markdown escaping breaks, the test
-        # cannot accidentally pass by computing the same wrong value on both sides.
+        # Literal expected strings avoid computing the same escaping bug on both sides.
         expected_entries = {
             f"{base}/blog/zazolc-test/": '2026-12-10 - A "literal" </script> end tag: First line and second line.',
             f"{base}/blog/custom/": "2026-12-10 - When ] closes a bracket: Literal *stars* and [notes](example.txt)",
@@ -649,14 +513,6 @@ class FixtureSiteTests(unittest.TestCase):
                 for li in render_markdown(site.read_url_file(url_path)).select("li")
                 if li.a and li.text.startswith("2026-")
             }
-
-            # What this checks: in both llms.txt and blog.md, each list item's link and
-            # visible text match the literal expected strings after Markdown parsing.
-            # Why it matters: titles and descriptions contain double quotes, `</script>`,
-            # closing brackets `]`, asterisks `*`, and `[notes](...)` that Goldmark and
-            # HTMLToMarkdown could turn into active links, italics, or HTML entities.
-            # What it prevents: `&quot;` showing up in titles, `[notes](example.txt)`
-            # becoming a real nested link inside a list item, or `*stars*` turning italic.
             self.assertEqual(entries, expected_entries)
 
     def test_post_shortcode_urls(self):
@@ -669,13 +525,6 @@ class FixtureSiteTests(unittest.TestCase):
             for label, url in re.findall(r"\[([^\]]+)\]\(([^)]+)\)", post)
             if label in ("Root", "Tips", "Bundle")
         ]
-
-        # What this checks: `<>`-delimited ref shortcodes inside a post become three plain
-        # absolute Markdown links (and slug `custom` resolves for /blog/bundle).
-        # Why it matters: posts are exported via RenderShortcodes to keep literal Markdown,
-        # so shortcode output lands directly inside Markdown link parentheses `(...)`.
-        # What it prevents: HTML-escaped URLs like `https://natalia.ovh/blog/c&#43;&#43;/`
-        # or relative `/blog/custom/` links that break when read outside the site.
         self.assertEqual(
             links,
             [
@@ -694,28 +543,10 @@ class FixtureSiteTests(unittest.TestCase):
                 node = page_schema_node(doc)
                 expected_url = site.base_url + url_path
 
-                # What this checks: the JSON-LD headline equals the visible <h1> text.
-                # Why it matters: readers and search engines must see the same title
-                # on the page and in rich snippets.
-                # What it prevents: a post title containing quotes, HTML entities like
-                # `&quot;`, or `</script>` becoming escaped gibberish or a different title.
                 self.assertEqual(node["headline"], doc.h1.get_text())
-
-                # What this checks: the article has a unique `#article` @id and points
-                # mainEntityOfPage back to the canonical URL.
-                # Why it matters: Google Article rich results use mainEntityOfPage and
-                # @id to tie an article to its canonical web page.
-                # What it prevents: duplicate or broken entity graphs where the article
-                # and the page are disconnected or self-referencing incorrectly.
                 self.assertEqual(node["@id"], f"{expected_url}#article")
                 self.assertEqual(node["mainEntityOfPage"]["@id"], expected_url)
 
-                # What this checks: JSON-LD datePublished matches the HTML
-                # article:published_time <meta> tag character for character.
-                # Why it matters: two conflicting dates on the same page confuse search
-                # engines and feed readers about when the post came out.
-                # What it prevents: template formatting drift between Open Graph meta
-                # tags and JSON-LD (e.g. one using UTC and another local timezone).
                 published = doc.select_one('meta[property="article:published_time"]')
                 self.assertIsNotNone(published)
                 self.assertEqual(node["datePublished"], published["content"])
@@ -732,15 +563,6 @@ class FixtureSiteTests(unittest.TestCase):
             with self.subTest(page=page):
                 doc = site.html(page)
                 links = [a["href"] for a in doc.select(".posts a")]
-
-                # What this checks: post links match literal expected URLs in date order
-                # (2026-12-10 custom & zazolc-test, then 2026-12-08 older, then 2026-12-07
-                # c++), with only the newest three on the homepage and all four on /blog/.
-                # Why it matters: visitors expect newest posts first, the homepage is a
-                # three-post summary, and drafts / render="never" posts must stay out.
-                # What it prevents: date-sorting regressions, wrong homepage post limit,
-                # or draft / non-rendering posts appearing in HTML listings (expected
-                # values are literal strings, independent of Hugo's own templates).
                 self.assertEqual(links, expected_links)
 
     def test_rss_feed_entries(self):
@@ -749,15 +571,6 @@ class FixtureSiteTests(unittest.TestCase):
         base = site.base_url
         items = ET.parse(site.root / "rss.xml").findall("./channel/item")
         feed_urls = [item.findtext("link") for item in items]
-
-        # What this checks: RSS items are exactly custom, zazolc-test, and c++ in that
-        # date order — excluding older.md (include_in_feeds = false, dated between custom
-        # and c++) and excluding draft.md, quoted-draft.md, and not-rendered.md.
-        # Why it matters: include_in_feeds = false is how nat opts a post out of RSS, and
-        # feed readers list items in the order the feed provides them.
-        # What it prevents: opted-out or draft posts appearing in the feed, or older
-        # posts appearing above newer ones. Literal URLs keep the expectation
-        # independent of Hugo's own post-selection partial.
         self.assertEqual(
             feed_urls,
             [f"{base}/blog/custom/", f"{base}/blog/zazolc-test/", f"{base}/blog/c++/"],
@@ -770,26 +583,12 @@ class FixtureSiteTests(unittest.TestCase):
         bundle = render_markdown(raw_markdown)
         base = site.base_url
 
-        # What this checks: YAML title `'When ] closes a bracket'` becomes a clean H1 and
-        # the description becomes a blockquote with literal `*stars*` and `[notes](...)`.
-        # Why it matters: descriptions are inserted into Markdown as blockquotes and
-        # titles as headings; punctuation in front matter must be shown literally.
-        # What it prevents: title `]` prematurely closing a Markdown link or asterisks
-        # rendering as emphasis in the description line.
         self.assertEqual(bundle.h1.text, "When ] closes a bracket")
         self.assertEqual(
             bundle.blockquote.text.strip(),
             "Literal *stars* and [notes](example.txt)",
         )
-
-        # What this checks: `asset` and `ref` links in both `{{< >}}` and `{{% %}}` notations
-        # appear verbatim in the raw .md file as `a%29+&b.txt` and `/blog/c++/`.
-        # Why it matters: parentheses, `+`, and `&` in filenames or slugs are common and
-        # sensitive to URL-encoding and HTML-escaping. Reading the raw .md text (instead of
-        # Markdown-rendered HTML) also catches HTML entities like `&#43;` or `&amp;` that
-        # CommonMark would silently decode back to `+` and `&`.
-        # What it prevents: entity-mangled or double-escaped shortcode URLs inside .md
-        # links, unescaped parentheses breaking link syntax, or relative asset URLs.
+        # Scan raw Markdown so entity mangling like `&#43;` or `&amp;` is not hidden by CommonMark decoding.
         links = [
             (label, url)
             for label, url in re.findall(r"\[([^\]]+)\]\(([^)]+)\)", raw_markdown)
@@ -811,13 +610,6 @@ class FixtureSiteTests(unittest.TestCase):
         source_file = site.root / "blog/custom/a)+&b.txt"
         source_text = source_file.read_text(encoding="utf-8")
 
-        # What this checks: the text from include-text inside the ```sh fence equals the
-        # source file byte for byte after Markdown -> HTML parsing, and a bare include-text
-        # outside a fence renders its text too.
-        # Why it matters: shell snippets contain `echo "a  b" && echo 'a+b'`; HTML entity
-        # encoding or Markdown escaping would turn `&&` into `&amp;&amp;` and confuse readers.
-        # What it prevents: include-text losing quotes/spaces, double-escaping `&`, or
-        # rendering raw text as HTML tags in the web page and RSS description.
         self.assertEqual(bundle.pre.code.text, source_text)
         self.assertIn("Bundled text fixture.", bundle.text)
 
