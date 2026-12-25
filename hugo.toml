@@ -1,0 +1,36 @@
+baseURL = "https://natalia.ovh/"
+title = "nat's website!"
+assetDir = "scss"
+enableRobotsTXT = true
+disableKinds = ["taxonomy", "term"]
+buildFuture = true
+
+[params]
+description = "Impressive. Very nice. Let's see nat's card."
+author = "nat@nekopon.pl (nat)"
+avatar = "https://s.gravatar.com/avatar/b1ba96bc4847f45193a62856d3592063?s=300"
+site_name = "nat's site"
+fediverse = "https://gts.blahaj.pl/@nat"
+icon_sizes = [192, 512]
+
+[frontmatter]
+date = ["date", ":filename"]
+lastmod = ["lastmod", "updated", "date", ":filename"]
+
+[markup]
+goldmark.extensions.linkify = false
+goldmark.extensions.typographer.disable = true
+# The bio and contact page contain hand-written HTML.
+goldmark.renderer.unsafe = true
+highlight.codeFences = false
+
+[outputs]
+home = ["html", "rss", "markdown", "blogindex", "llms"]
+section = ["html"]
+page = ["html", "markdown"]
+
+[outputFormats]
+markdown.ugly = true
+rss.baseName = "rss"
+blogindex = { mediaType = "text/markdown", baseName = "blog", isPlainText = true }
+llms = { mediaType = "text/plain", baseName = "llms", isPlainText = true }

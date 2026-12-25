@@ -1,0 +1,2 @@
+{{- $url := (urls.Parse .Page.Permalink).ResolveReference (urls.Parse .Destination) -}}
+<a href="{{ $url.String }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>{{- "" -}}

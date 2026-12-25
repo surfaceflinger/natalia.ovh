@@ -1,0 +1,5 @@
+{{- $name := .Get 0 -}}
+{{- $file := .Page.Resources.Get $name -}}
+{{- if not $file }}{{ return (errorf "%s: unknown bundled file %q" .Position $name) }}{{ end -}}
+{{- if eq $file.ResourceType "page" }}{{ return (errorf "%s: append .txt to %q to use it as a raw file" .Position $name) }}{{ end -}}
+{{- return $file -}}

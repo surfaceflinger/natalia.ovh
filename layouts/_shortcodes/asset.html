@@ -1,0 +1,4 @@
+{{- with partial "bundled-file.html" . -}}
+	{{- $parts := split (urls.Parse .RelPermalink).Path "/" -}}
+	{{- delimit (apply $parts "urls.PathEscape" ".") "/" | absURL | safeHTML -}}
+{{- end -}}

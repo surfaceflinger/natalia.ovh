@@ -1,0 +1,5 @@
+{{ define "main" }}
+	<h1>{{ .Title }}</h1>
+	{{ .Content }}
+	{{ partial "posts.html" (dict "posts" (partial "blog-pages.html" hugo.IsServer) "descriptions" true) }}
+{{ end }}

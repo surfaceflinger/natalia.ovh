@@ -1,0 +1,25 @@
+{{- $posts := where (partial "blog-pages.html" false) "Params.include_in_feeds" "ne" false -}}
+{{- $format := "Mon, 02 Jan 2006 15:04:05 -0700" -}}
+{{- `<?xml version="1.0" encoding="UTF-8"?>` | safeHTML }}
+{{ `<?xml-stylesheet type="text/css" href="/assets/rss.css"?>` | safeHTML }}
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+	<channel>
+		<title>{{ site.Title }}</title>
+		<link>{{ site.BaseURL }}</link>
+		<description>{{ site.Params.description }}</description>
+		<generator>Hugo</generator>
+		<language>{{ site.Language.Lang }}</language>
+		<atom:link href="{{ (.OutputFormats.Get "rss").Permalink }}" rel="self" type="application/rss+xml" />
+		{{ with $posts }}<lastBuildDate>{{ (index .ByLastmod.Reverse 0).Lastmod.Format $format | safeHTML }}</lastBuildDate>{{ end }}
+		{{ range $posts }}
+			<item>
+				<title>{{ .Title }}</title>
+				<pubDate>{{ .Date.Format $format | safeHTML }}</pubDate>
+				<author>{{ site.Params.author }}</author>
+				<link>{{ .Permalink }}</link>
+				<guid>{{ .Permalink }}</guid>
+				<description xml:base="{{ .Permalink }}">{{ .Content | transform.XMLEscape | safeHTML }}</description>
+			</item>
+		{{ end }}
+	</channel>
+</rss>

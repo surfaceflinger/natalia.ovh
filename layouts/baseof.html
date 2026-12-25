@@ -1,0 +1,67 @@
+{{- $post := and .IsPage (eq .Section "blog") -}}
+{{- $title := cond (eq .Kind "404") "404 not found" (.Title | default site.Title) -}}
+{{- $description := .Description | default site.Params.description -}}
+{{- $css := resources.Get "main.scss" | css.Sass (dict "transpiler" "dartsass" "targetPath" "assets/css/main.css") -}}
+<!DOCTYPE html>
+<html lang="{{ site.Language.Lang }}">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{{ if ne $title site.Title }}{{ $title }} · {{ end }}{{ site.Title }}</title>
+		<link rel="canonical" href="{{ .Permalink }}" />
+		<link rel="icon" type="image/png" sizes="64x64" href="/assets/img/icon-64.png" />
+		<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/img/bow.svg" />
+		<link rel="apple-touch-icon" href="/assets/img/icon-192.png" />
+		<link rel="manifest" href="/manifest.json" />
+		<link rel="me" href="{{ site.Params.fediverse }}" />
+		<link rel="preload" href="/assets/fonts/petit-formal-script.woff2" as="font" type="font/woff2" crossorigin />
+		<link rel="preload" href="/assets/fonts/CormorantGaramond-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+		<link rel="stylesheet" href="{{ $css.RelPermalink }}" />
+		<link rel="alternate" type="application/rss+xml" title="nat's blog" href="/rss.xml" />
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fff7f9" />
+		<meta name="theme-color" content="#f2a3b9" />
+		<meta name="description" content="{{ $description }}" />
+		{{ if not .Draft }}
+			{{ $markdown := cond .IsSection (site.Home.OutputFormats.Get "blogindex") (.OutputFormats.Get "markdown") }}
+			{{ with $markdown }}<link rel="alternate" type="text/markdown" href="{{ .Permalink }}" />{{ end }}
+			<meta name="twitter:card" content="summary" />
+			<meta property="og:title" content="{{ $title }}" />
+			<meta property="og:description" content="{{ $description }}" />
+			<meta property="og:url" content="{{ .Permalink }}" />
+			<meta property="og:type" content="{{ cond $post "article" "website" }}" />
+			<meta property="og:site_name" content="{{ site.Title }}" />
+			<meta property="og:image" content="{{ "assets/img/icon-512.png" | absURL }}" />
+			<meta property="og:image:type" content="image/png" />
+			<meta property="og:image:width" content="512" />
+			<meta property="og:image:height" content="512" />
+			{{ if $post }}
+				{{ $date := .Date.Format "2006-01-02T15:04:05-07:00" }}
+				<meta property="article:published_time" content="{{ $date }}" />
+				<meta property="og:pubdate" content="{{ $date }}" />
+			{{ end }}
+		{{ end }}
+		<link rel="alternate" type="application/json+oembed" href="{{ "oembed.json" | absURL }}" />
+		{{ if .IsHome }}
+			<link rel="discord:component-embed" type="application/json" href="{{ "discord-embed.json" | absURL }}" />
+		{{ end }}
+		{{ partial "structured-data.html" . }}
+		{{ if eq .Kind "404" }}<meta name="robots" content="noindex" />{{ end }}
+	</head>
+	<body>
+		<a class="skip" href="#main">Skip to content</a>
+		<header>
+			<a class="name" href="/">{{ site.Params.site_name }}</a>
+			<nav aria-label="Main">
+				<a href="/"{{ if .IsHome }} aria-current="page"{{ end }}>home</a>
+				<a href="/blog/"{{ if eq .Section "blog" }} aria-current="page"{{ end }}>blog</a>
+				<a href="/contact/"{{ if eq .RelPermalink "/contact/" }} aria-current="page"{{ end }}>contact</a>
+			</nav>
+		</header>
+		<main id="main" tabindex="-1">{{ block "main" . }}{{ end }}</main>
+		<footer>
+			<img id="footer-bow" src="/assets/img/bow.svg" width="92" height="88" alt="" />
+		</footer>
+		<script src="/assets/js/site.js"></script>
+	</body>
+</html>

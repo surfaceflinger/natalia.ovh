@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /syf/
+Sitemap: {{ "sitemap.xml" | absURL }}

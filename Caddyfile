@@ -1,0 +1,48 @@
+{$SITE_ADDRESS:http://localhost:8080} {
+	encode zstd gzip
+	header X-Content-Type-Options "nosniff"
+
+	@pages path_regexp page ^/(?:(contact|blog|blog/[^/.?#]+)/?)?$
+	@md_files path *.md
+
+	# Quoted parameter values can contain literal commas and semicolons.
+	@markdown <<CEL
+		cel.bind(chunks, {http.request.header.Accept}.lowerAscii().split(r'\\')
+		    .map(part, part.replace(r'\"', '_')).join('_').split('"'),
+		chunks.size() % 2 == 1 &&
+		cel.bind(media, lists.range(chunks.size()).filter(i, i % 2 == 0).map(i, chunks[i]).join('_').split(",")
+		    .map(item, item.split(";").map(part, part.trim()))
+		    .map(parts, cel.bind(q, parts.filter(p, p.split("=")[0].trim() == "q"), {
+		        "mime": parts[0],
+		        "weight": q.size() == 0 ? 1.0 :
+		            q.size() == 1 && q[0].matches(r'^q=(0(\.[0-9]{0,3})?|1(\.0{0,3})?)$')
+		            ? double(q[0].substring(2)) : -1.0
+		    })),
+		    cel.bind(html, media.exists(m, m.mime == "text/html") ? "text/html" :
+		                   media.exists(m, m.mime == "text/*") ? "text/*" : "*/*",
+		        media.all(m, m.weight >= 0.0) &&
+		        media.exists(m, m.mime == "text/markdown" && m.weight > 0.0 &&
+		            media.all(h, h.mime != html || h.weight <= m.weight))
+		    )
+		))
+		CEL
+
+	route {
+		route @pages {
+			header {
+				+Vary "Accept"
+				>Link "</llms.txt>; rel=\"alternate\"; type=\"text/plain\""
+			}
+			map {path} {markdown_path} {
+				/ /index.md
+				default /{re.page.1}.md
+			}
+			rewrite @markdown {markdown_path}
+		}
+		header @md_files >Content-Type "text/markdown; charset=utf-8"
+		reverse_proxy {$GH_PAGES_UPSTREAM:http://localhost:8081} {
+			header_up Host {$GH_PAGES_HOST:natalia.ovh}
+			header_down Location ^https?://[^/]+ ""
+		}
+	}
+}

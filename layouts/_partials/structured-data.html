@@ -1,0 +1,29 @@
+{{- $root := strings.TrimSuffix "/" site.BaseURL -}}
+{{- $person := dict "@id" (print $root "#person") -}}
+{{- $website := dict "@id" (print $root "#website") -}}
+{{- $author := merge $person (dict
+	"@type" "Person" "name" "nat" "url" site.BaseURL "image" site.Params.avatar
+	"sameAs" (slice site.Params.fediverse "https://t.me/natpilled" "https://github.com/surfaceflinger")
+) -}}
+{{- $site := merge $website (dict
+	"@type" "WebSite" "url" site.BaseURL "name" site.Title "description" site.Params.description
+	"inLanguage" site.Language.Lang "author" $person "publisher" $person
+) -}}
+{{- $page := dict "url" .Permalink "description" (.Description | default site.Params.description) "isPartOf" $website -}}
+{{- if and .IsPage (eq .Section "blog") -}}
+	{{- $page = merge $page (dict
+		"@type" "BlogPosting" "@id" (print .Permalink "#article") "headline" .Title
+		"datePublished" (.Date.Format "2006-01-02T15:04:05-07:00") "author" $person "publisher" $person
+		"mainEntityOfPage" (dict "@type" "WebPage" "@id" .Permalink)
+	) -}}
+{{- else if .IsSection -}}
+	{{- $page = merge $page (dict "@type" "Blog" "@id" (print .Permalink "#blog") "name" .Title "author" $person) -}}
+{{- else -}}
+	{{- $page = merge $page (dict "@id" (print .Permalink "#webpage")) -}}
+	{{- if eq .Kind "404" -}}
+		{{- $page = merge $page (dict "@type" "WebPage" "name" "404 not found") -}}
+	{{- else -}}
+		{{- $page = merge $page (dict "@type" (cond .IsHome "ProfilePage" "ContactPage") "name" (.Title | default site.Title) "mainEntity" $person) -}}
+	{{- end -}}
+{{- end -}}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@graph" (slice $author $site $page) | jsonify | safeJS }}</script>

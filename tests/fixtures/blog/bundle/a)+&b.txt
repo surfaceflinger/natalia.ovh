@@ -1,0 +1,2 @@
+echo "a  b" && echo 'a+b'
+echo https://natalia.ovh/example.json https://natalia.ovh/example.js

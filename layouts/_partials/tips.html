@@ -1,0 +1,19 @@
+<ul class="tips">
+	{{ range . }}
+		{{ if not (in (slice "monero" "bitcoin" "litecoin" "ethereum") .coin) }}{{ errorf "Unknown payment scheme: %s" .coin }}{{ end }}
+		{{ if or (not .address) (findRE `[[:space:]]` .address) }}{{ errorf "Expected a nonempty address without spaces for %s" .coin }}{{ end }}
+		{{ $coin := strings.FirstUpper .coin }}
+		{{ $ens := eq .coin "ethereum" }}
+		{{ $text := .address }}
+		{{ if not $ens }}{{ $text = print (substr .address 0 10) "..." (substr .address -10) }}{{ end }}
+		<li>
+			<span class="coin">{{ .coin }}</span>
+			<span class="addr-row" data-copy="{{ .address }}" data-label="Copy {{ $coin }} {{ cond $ens "ENS name" "address" }}">
+				<a class="addr" href="{{ printf "%s:%s" .coin .address | safeURL }}"
+					{{ if not $ens }}title="{{ .address }}" data-hide{{ end }}
+					aria-label="{{ $coin }} address: {{ $text }}">{{ $text }}</a>
+			</span>
+		</li>
+	{{ end }}
+</ul>
+<span id="copy-status" role="status" aria-live="polite"></span>

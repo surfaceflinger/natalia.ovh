@@ -1,0 +1,5 @@
+{{- $includeDrafts := . -}}
+{{- $posts := where (site.GetPage "/blog").RegularPages.ByDate.Reverse "RelPermalink" "ne" "" -}}
+{{- $posts = where $posts "Params.build.render" "ne" "link" -}}
+{{- if not $includeDrafts }}{{ $posts = where $posts "Draft" false }}{{ end -}}
+{{- return $posts -}}

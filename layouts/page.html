@@ -1,0 +1,23 @@
+{{ define "main" }}
+	{{ $contact := eq .Path "/contact" }}
+	{{ if and (not $contact) (not .Draft) }}
+		{{ if or (eq .Params.render false) .Params.hidden }}
+			{{ errorf "%s: use draft = true to keep a post out of the public site" .File.Path }}
+		{{ end }}
+		{{ if not (strings.TrimSpace .Title) }}{{ errorf "Published posts require a title: %s" .File.Path }}{{ end }}
+		{{ if .Params.url }}{{ errorf "%s: use slug to set the post URL" .File.Path }}{{ end }}
+		{{ if or .Date.IsZero (ne .Parent.RelPermalink "/blog/") (not (findRE `^/blog/[^/.?#]+/$` (urls.Parse .RelPermalink).Path)) }}
+			{{ errorf "Expected a dated post directly under /blog/<slug>/: %s" .File.Path }}
+		{{ end }}
+	{{ end }}
+	<article aria-labelledby="page-title">
+		<h1 id="page-title">{{ .Title }}</h1>
+		{{ if not .Date.IsZero }}<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "January 2, 2006" }}</time>{{ end }}
+		{{ .Content }}
+		{{ if $contact }}
+			{{ partial "tips.html" .Params.extra.tips }}
+		{{ else }}
+			<a href="/blog/">← all posts</a>
+		{{ end }}
+	</article>
+{{ end }}

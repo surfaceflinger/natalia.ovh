@@ -1,0 +1,15 @@
+{{ define "main" }}
+	{{- partial "discovery.html" . }}
+	<figure class="portrait">
+		<img src="{{ site.Params.avatar }}" width="150" height="150" alt="nat" />
+		<figcaption aria-hidden="true">(´&gt;᎑&lt;)~♡ ︎</figcaption>
+	</figure>
+	<h1>Hello! I'm <em>nat</em>.</h1>
+	{{ partial "bio.html" . }}
+	{{ with first 3 (partial "blog-pages.html" hugo.IsServer) }}
+		<section>
+			<h2><a href="/blog/">latest posts</a></h2>
+			{{ partial "posts.html" (dict "posts" .) }}
+		</section>
+	{{ end }}
+{{ end }}

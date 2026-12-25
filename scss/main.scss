@@ -1,0 +1,552 @@
+@use "sass:color";
+@use "sass:math";
+@use "sass:list";
+@use "sass:map";
+
+// Legacy browsers need integer RGB channels.
+@function with-mixes($theme) {
+	@each $name, $weight in (code-bg: 14%, pre-bg: 10%, pre-border: 35%, btn-hover: 16%) {
+		$mix: color.mix(map.get($theme, rose), map.get($theme, paper), $weight);
+		$rounded: rgb(
+			math.round(color.channel($mix, "red", $space: rgb)),
+			math.round(color.channel($mix, "green", $space: rgb)),
+			math.round(color.channel($mix, "blue", $space: rgb))
+		);
+		$theme: map.merge($theme, ($name: $rounded));
+	}
+	@return $theme;
+}
+
+$dark: with-mixes((
+	paper: #211b1f,
+	ink: #f2e4e4,
+	rose: #f2a3b9,
+	lace: #af798d,
+	cloth: #120e11,
+	check: rgba(230, 151, 179, 0.05),
+));
+$light: with-mixes((
+	paper: #fff7f9,
+	ink: #35232e,
+	rose: #a22e55,
+	lace: #35232e,
+	cloth: #ebbdcb,
+	check: rgba(255, 251, 246, 0.3),
+));
+$pfp-size: 150px;
+
+// Legacy browsers need the dark fallback before var().
+@mixin tc($prop, $token) {
+	#{$prop}: map.get($dark, $token);
+	#{$prop}: var(--#{$token});
+}
+
+@mixin wp($prop, $val) {
+	-webkit-#{$prop}: $val;
+	#{$prop}: $val;
+}
+
+@mixin mask($img, $repeat: no-repeat, $pos: center, $size: contain) {
+	@include wp(mask-image, $img);
+	@include wp(mask-repeat, $repeat);
+	@include wp(mask-position, $pos);
+	@include wp(mask-size, $size);
+}
+
+// Separate rules so legacy browsers do not drop :hover on unknown :focus-visible.
+@mixin hover-focus {
+	&:hover {
+		@content;
+	}
+	&:focus-visible {
+		@content;
+	}
+}
+
+// Legacy browsers need pixel lengths before rem values.
+@mixin len($prop, $values, $modern: null) {
+	$px: ();
+	@each $value in $values {
+		@if math.unit($value) == "rem" {
+			$value: math.div($value, 1rem) * 16px;
+		}
+		$px: list.append($px, $value, space);
+	}
+	#{$prop}: $px;
+	#{$prop}: $values;
+	#{$prop}: $modern;
+}
+
+@each $family, $stem, $weight, $style in ("Petit Formal Script", "petit-formal-script", 400, normal),
+	("Cormorant Garamond", "CormorantGaramond-SemiBold", 600, normal),
+	("Cormorant Garamond", "CormorantGaramond-SemiBoldItalic", 600, italic),
+	("Maple Mono", "MapleMonoNL-Regular", 400, normal), ("Maple Mono", "MapleMonoNL-Italic", 400, italic),
+	("Maple Mono", "MapleMonoNL-Bold", 700, normal)
+{
+	@font-face {
+		font-family: $family;
+		src:
+			url("../fonts/#{$stem}.woff2") format("woff2"),
+			url("../fonts/#{$stem}.woff") format("woff");
+		font-weight: $weight;
+		font-style: $style;
+		font-display: fallback;
+	}
+}
+
+:root {
+	color-scheme: dark;
+	@each $k, $v in $dark {
+		--#{$k}: #{$v};
+	}
+}
+
+@media (prefers-color-scheme: light) {
+	:root {
+		color-scheme: light;
+		@each $k, $v in $light {
+			--#{$k}: #{$v};
+		}
+	}
+}
+
+html {
+	@include tc(background-color, cloth);
+	background-image: linear-gradient(90deg, map.get($dark, check) 50%, transparent 50%);
+	background-image: linear-gradient(90deg, var(--check) 50%, transparent 50%);
+	@include len(background-size, 1.5rem 1.5rem);
+	@include tc(color, ink);
+	font:
+		600 100%/1.45 "Cormorant Garamond",
+		Georgia,
+		serif;
+}
+
+body {
+	box-sizing: border-box;
+	position: relative;
+	width: 90%;
+	@include len(max-width, 48rem);
+	min-height: 100vh;
+	margin: auto;
+	@include len(padding, 2.75rem 2rem, clamp(1rem, 10vw - 1.5rem, 3.75rem));
+	@include tc(background-color, paper);
+	@include len(font-size, 1.25rem);
+	word-wrap: break-word;
+	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
+}
+
+body::before,
+body::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 5.5%;
+	@include tc(background-color, lace);
+	@include mask(url("../img/lace.png"), repeat-y, 0 0, 100% auto);
+}
+
+body::before {
+	right: 100%;
+	@include wp(transform, scaleX(-1));
+}
+
+body::after {
+	left: 100%;
+}
+
+// Once the window squeezes onto the lace's outer edge, drop the lace and fill the screen with content.
+@media (max-width: 55rem) {
+	html {
+		@include tc(background-color, paper);
+		background-image: none;
+	}
+
+	body {
+		width: 100%;
+		max-width: none;
+		background-color: transparent;
+	}
+
+	body::before,
+	body::after {
+		content: none;
+	}
+}
+
+a,
+h1 em,
+h2,
+time {
+	@include tc(color, rose);
+}
+
+a {
+	text-underline-offset: 0.18em;
+	@include hover-focus {
+		@include tc(color, ink);
+		text-decoration-style: wavy;
+	}
+}
+
+.skip:not(:focus),
+#copy-status {
+	position: absolute;
+	bottom: 100%;
+}
+
+:focus-visible {
+	outline: 2px solid;
+	outline-offset: 2px;
+}
+
+// Engines that drop flex or predate HTML5 tags default these to inline; flex below overrides where supported.
+header,
+nav,
+footer,
+article,
+section,
+figure,
+figcaption {
+	display: block;
+}
+
+// Legacy browsers need the native PNG size to repeat the trim reliably.
+header,
+footer {
+	background-image: url("../img/trim.png");
+	background-repeat: repeat-x;
+}
+
+header,
+nav,
+.addr-row {
+	display: -webkit-flex;
+	display: flex;
+}
+
+header,
+nav {
+	@include wp(align-items, baseline);
+	@include wp(flex-wrap, wrap);
+}
+
+header {
+	box-sizing: border-box;
+	// Keep the lace fixed unless enlarged text needs another line above it.
+	@include len(height, 4.775rem);
+	min-height: min-content;
+	padding-bottom: 15px;
+	background-position: center bottom;
+	@include wp(justify-content, space-between);
+	@include len(margin-bottom, 2rem);
+}
+
+.name,
+nav {
+	font-family: "Petit Formal Script", cursive;
+}
+
+.name {
+	font-weight: bold;
+	@include len(font-size, 2.5rem);
+	line-height: 1.25;
+	text-decoration: none;
+}
+
+time {
+	@include len(font-size, 0.9rem);
+	line-height: 1.5;
+}
+
+nav {
+	@include len(font-size, 0.9rem);
+	line-height: 1.4;
+	@include wp(justify-content, center);
+}
+
+nav a {
+	@include len(margin, 0.125rem 0.625rem);
+	@include len(padding, 0.125rem 0);
+}
+
+nav [aria-current] {
+	@include tc(color, ink);
+	text-decoration: none;
+}
+
+nav [aria-current]::before {
+	content: "♥";
+	content: "♥" / "";
+	@include tc(color, rose);
+	margin-right: 0.3em;
+}
+
+main {
+	display: block;
+	text-wrap: pretty;
+}
+
+h1,
+h2 {
+	line-height: 1.15;
+	margin: 0.9em 0 0.55em;
+}
+
+h1 {
+	@include len(font-size, 2.25rem);
+}
+
+h2 {
+	@include len(font-size, 1.4rem);
+}
+
+.portrait {
+	position: relative;
+	float: right;
+	width: $pfp-size;
+	@include len(margin, 0.25rem 0 1.2rem 2rem);
+	text-align: center;
+
+	&::before {
+		content: "";
+		position: absolute;
+		top: -6px;
+		left: -6px;
+		width: $pfp-size + 12px;
+		height: $pfp-size + 12px;
+		width: calc(100% + 12px);
+		aspect-ratio: 1;
+		@include tc(background-color, rose);
+		pointer-events: none;
+		// Places the inner stroke edge flush against the photo on all sides
+		@include mask(
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 108 108'%3E%3Crect x='0' y='0' width='100' height='100' rx='6' fill='none' stroke='white' stroke-width='3' stroke-dasharray='10 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"),
+			$size: calc(108% - 9.72px) calc(108% - 9.72px)
+		);
+	}
+
+	img {
+		display: block;
+		width: 100%;
+		// Explicit height reserves space before load on legacy browsers without attribute aspect-ratio.
+		height: $pfp-size;
+		border-radius: 7.5px;
+	}
+
+	figcaption {
+		@include len(margin-top, 0.65rem);
+		@include tc(color, rose);
+		@include len(font-size, 0.95rem);
+	}
+}
+
+li {
+	margin: 0.35em 0;
+}
+
+li::marker {
+	color: var(--rose);
+}
+
+.posts,
+.tips {
+	list-style: none;
+	padding: 0;
+}
+
+.tips li {
+	margin: 0.75em 0;
+}
+
+.coin {
+	display: block;
+	@include tc(color, rose);
+	font-size: 0.85em;
+}
+
+.addr-row {
+	@include wp(align-items, flex-start);
+}
+
+.copy-addr {
+	-webkit-flex: 0 0 auto;
+	flex: none;
+	position: relative;
+	width: 1.35rem;
+	height: 1.35rem;
+	margin-top: 0.12em;
+	@include len(margin-right, 0.4rem);
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	@include tc(color, rose);
+	cursor: pointer;
+
+	@include hover-focus {
+		@include tc(background-color, btn-hover);
+	}
+
+	&::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 0.85rem;
+		height: 0.85rem;
+		@include wp(transform, translate(-50%, -50%));
+		background: currentColor;
+		@include mask(
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3.5' width='8' height='10.5' rx='1.5'/%3E%3Cpath d='M6 3.5V2.5A1 1 0 0 1 7 1.5h2a1 1 0 0 1 1 1v1'/%3E%3C/g%3E%3C/svg%3E")
+		);
+		@media (forced-colors: active) {
+			background-color: ButtonText;
+		}
+	}
+
+	&.copied {
+		background: transparent;
+	}
+
+	&.copied::before {
+		width: 0.95rem;
+		height: 0.95rem;
+		@include wp(
+			mask-image,
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='white' d='M8 13.5C5.5 11.2 2 8.5 2 5.5a3 3 0 0 1 6-1.5 3 3 0 0 1 6 1.5c0 3-3.5 5.7-6 8z'/%3E%3C/svg%3E")
+		);
+	}
+}
+
+.tips .addr {
+	-webkit-flex: 1 1 0%;
+	flex: 1;
+	min-width: 0;
+	font-family: "Maple Mono", monospace;
+	font-size: 0.8em;
+	@include hover-focus {
+		text-decoration-style: solid;
+	}
+}
+
+.posts time {
+	@include len(margin-right, 1rem);
+}
+
+.posts p {
+	@include len(margin-top, 0.3rem);
+}
+
+code,
+pre {
+	font-family: "Maple Mono", monospace;
+	font-size: 0.82em;
+	line-height: 1.5;
+	font-variant-ligatures: none;
+	font-feature-settings:
+		"liga" 0,
+		"calt" 0;
+}
+
+code {
+	padding: 0.12em 0.35em;
+	@include tc(background-color, code-bg);
+	border-radius: 0.25rem;
+}
+
+pre {
+	overflow: auto;
+	@include len(padding, 0.85rem 1rem);
+	@include tc(background-color, pre-bg);
+	border: 1px solid;
+	@include tc(border-color, pre-border);
+	border-radius: 0.4rem;
+}
+
+pre code {
+	font-size: inherit;
+	padding: 0;
+	background: transparent;
+	border-radius: 0;
+}
+
+article img,
+article video {
+	max-width: 100%;
+	height: auto;
+}
+
+footer {
+	clear: both;
+	@include len(margin-top, 1.35rem);
+	background-position: center 20px;
+}
+
+footer img {
+	display: block;
+	margin: auto;
+}
+
+@media (max-width: 64rem) {
+	nav {
+		@include len(font-size, 1.1rem);
+	}
+
+	nav a {
+		@include len(margin, 0.2rem 0.45rem);
+		@include len(padding, 0.35rem 0.5rem);
+	}
+}
+
+// Keep the nav clear of the lace when readers increase letter spacing.
+@media (min-width: 39rem) and (max-width: 40rem) {
+	nav a {
+		@include len(margin, 0.2rem 0.25rem);
+	}
+}
+
+@media (max-width: 39rem) {
+	body {
+		@include len(padding, 1.5rem, min(1.5rem, 10vw));
+		@include len(font-size, 1.15rem);
+	}
+
+	header {
+		height: auto;
+		@include len(padding-bottom, 1.65rem);
+		@include wp(flex-direction, column);
+		@include wp(align-items, center);
+		@include len(margin-bottom, 1.8rem);
+	}
+
+	.name {
+		@include len(margin-bottom, 0.7rem);
+	}
+
+	h1 {
+		@include len(font-size, 1.6rem, clamp(1.5rem, 7vw, 1.875rem));
+	}
+
+	.portrait {
+		width: 25vw;
+		max-width: $pfp-size;
+		@include len(margin-left, 0.8rem);
+
+		&::before {
+			height: auto;
+		}
+	}
+
+	.portrait img {
+		height: 25vw;
+		max-height: $pfp-size;
+		border-radius: 4.5px;
+	}
+
+	.portrait figcaption {
+		@include len(font-size, 0.85rem);
+	}
+}

@@ -1,0 +1,19 @@
+# {{ site.Title }}
+
+> {{ site.Params.description }}
+
+## Pages
+
+- [Homepage]({{ site.BaseURL }})
+- [Blog]({{ "blog/" | absURL }})
+- [Contact]({{ "contact/" | absURL }})
+- [RSS feed]({{ "rss.xml" | absURL }})
+
+## About nat
+
+{{ partial "bio.html" . | transform.HTMLToMarkdown }}
+{{- partial "entries.md" (dict "heading" "Blog posts" "posts" (partial "blog-pages.html" false)) }}
+
+## Contact
+
+{{ partial "contact-markdown.md" (site.GetPage "/contact") }}

@@ -1,0 +1,11 @@
+<ul class="posts">
+	{{ range .posts }}
+		<li>
+			<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
+			<a href="{{ .RelPermalink }}">{{ .Title }}</a>
+			{{ if and $.descriptions .Description }}<p>{{ .Description }}</p>{{ end }}
+		</li>
+	{{ else }}
+		<li>No posts yet.</li>
+	{{ end }}
+</ul>

@@ -1,0 +1,1 @@
+{{- return (replace .RenderShortcodes "AGE_VALUE" (strings.TrimSpace (readFile "age.txt")) | .RenderString (dict "display" "block")) -}}
