@@ -3,6 +3,8 @@
 @use "sass:list";
 @use "sass:map";
 
+// --- Theme tokens and legacy browser mixins ---
+
 // Legacy browsers need integer RGB channels.
 @function with-mixes($theme) {
 	@each $name, $weight in (code-bg: 14%, pre-bg: 10%, pre-border: 35%, btn-hover: 16%) {
@@ -33,24 +35,24 @@ $light: with-mixes((
 	cloth: #ebbdcb,
 	check: rgba(255, 251, 246, 0.3),
 ));
-$pfp-size: 150px;
+$portrait-size: 150px;
 
 // Legacy browsers need the dark fallback before var().
-@mixin tc($prop, $token) {
+@mixin theme-color($prop, $token) {
 	#{$prop}: map.get($dark, $token);
 	#{$prop}: var(--#{$token});
 }
 
-@mixin wp($prop, $val) {
+@mixin webkit-prefixed($prop, $val) {
 	-webkit-#{$prop}: $val;
 	#{$prop}: $val;
 }
 
-@mixin mask($img, $repeat: no-repeat, $pos: center, $size: contain) {
-	@include wp(mask-image, $img);
-	@include wp(mask-repeat, $repeat);
-	@include wp(mask-position, $pos);
-	@include wp(mask-size, $size);
+@mixin webkit-mask($img, $repeat: no-repeat, $pos: center, $size: contain) {
+	@include webkit-prefixed(mask-image, $img);
+	@include webkit-prefixed(mask-repeat, $repeat);
+	@include webkit-prefixed(mask-position, $pos);
+	@include webkit-prefixed(mask-size, $size);
 }
 
 // Separate rules so legacy browsers do not drop :hover on unknown :focus-visible.
@@ -64,7 +66,7 @@ $pfp-size: 150px;
 }
 
 // Legacy browsers need pixel lengths before rem values.
-@mixin len($prop, $values, $modern: null) {
+@mixin rem-with-px-fallback($prop, $values, $modern: null) {
 	$px: ();
 	@each $value in $values {
 		@if math.unit($value) == "rem" {
@@ -76,6 +78,8 @@ $pfp-size: 150px;
 	#{$prop}: $values;
 	#{$prop}: $modern;
 }
+
+// --- Fonts and root color schemes ---
 
 @each $family, $stem, $weight, $style in ("Petit Formal Script", "petit-formal-script", 400, normal),
 	("Cormorant Garamond", "CormorantGaramond-SemiBold", 600, normal),
@@ -110,12 +114,14 @@ $pfp-size: 150px;
 	}
 }
 
+// --- Page frame and side lace ---
+
 html {
-	@include tc(background-color, cloth);
+	@include theme-color(background-color, cloth);
 	background-image: linear-gradient(90deg, map.get($dark, check) 50%, transparent 50%);
 	background-image: linear-gradient(90deg, var(--check) 50%, transparent 50%);
-	@include len(background-size, 1.5rem 1.5rem);
-	@include tc(color, ink);
+	@include rem-with-px-fallback(background-size, 1.5rem 1.5rem);
+	@include theme-color(color, ink);
 	font:
 		600 100%/1.45 "Cormorant Garamond",
 		Georgia,
@@ -126,12 +132,12 @@ body {
 	box-sizing: border-box;
 	position: relative;
 	width: 90%;
-	@include len(max-width, 48rem);
+	@include rem-with-px-fallback(max-width, 48rem);
 	min-height: 100vh;
 	margin: auto;
-	@include len(padding, 2.75rem 2rem, clamp(1rem, 10vw - 1.5rem, 3.75rem));
-	@include tc(background-color, paper);
-	@include len(font-size, 1.25rem);
+	@include rem-with-px-fallback(padding, 2.75rem 2rem, clamp(1rem, 10vw - 1.5rem, 3.75rem));
+	@include theme-color(background-color, paper);
+	@include rem-with-px-fallback(font-size, 1.25rem);
 	word-wrap: break-word;
 	overflow-wrap: break-word;
 	overflow-wrap: anywhere;
@@ -144,13 +150,13 @@ body::after {
 	top: 0;
 	bottom: 0;
 	width: 5.5%;
-	@include tc(background-color, lace);
-	@include mask(url("../img/lace.png"), repeat-y, 0 0, 100% auto);
+	@include theme-color(background-color, lace);
+	@include webkit-mask(url("../img/lace.png"), repeat-y, 0 0, 100% auto);
 }
 
 body::before {
 	right: 100%;
-	@include wp(transform, scaleX(-1));
+	@include webkit-prefixed(transform, scaleX(-1));
 }
 
 body::after {
@@ -160,7 +166,7 @@ body::after {
 // Once the window squeezes onto the lace's outer edge, drop the lace and fill the screen with content.
 @media (max-width: 55rem) {
 	html {
-		@include tc(background-color, paper);
+		@include theme-color(background-color, paper);
 		background-image: none;
 	}
 
@@ -176,17 +182,19 @@ body::after {
 	}
 }
 
+// --- Links, focus, and skip link ---
+
 a,
 h1 em,
 h2,
 time {
-	@include tc(color, rose);
+	@include theme-color(color, rose);
 }
 
 a {
 	text-underline-offset: 0.18em;
 	@include hover-focus {
-		@include tc(color, ink);
+		@include theme-color(color, ink);
 		text-decoration-style: wavy;
 	}
 }
@@ -201,6 +209,8 @@ a {
 	outline: 2px solid;
 	outline-offset: 2px;
 }
+
+// --- Header and navigation ---
 
 // Engines that drop flex or predate HTML5 tags default these to inline; flex below overrides where supported.
 header,
@@ -229,19 +239,19 @@ nav,
 
 header,
 nav {
-	@include wp(align-items, baseline);
-	@include wp(flex-wrap, wrap);
+	@include webkit-prefixed(align-items, baseline);
+	@include webkit-prefixed(flex-wrap, wrap);
 }
 
 header {
 	box-sizing: border-box;
 	// Keep the lace fixed unless enlarged text needs another line above it.
-	@include len(height, 4.775rem);
+	@include rem-with-px-fallback(height, 4.775rem);
 	min-height: min-content;
 	padding-bottom: 15px;
 	background-position: center bottom;
-	@include wp(justify-content, space-between);
-	@include len(margin-bottom, 2rem);
+	@include webkit-prefixed(justify-content, space-between);
+	@include rem-with-px-fallback(margin-bottom, 2rem);
 }
 
 .name,
@@ -251,38 +261,40 @@ nav {
 
 .name {
 	font-weight: bold;
-	@include len(font-size, 2.5rem);
+	@include rem-with-px-fallback(font-size, 2.5rem);
 	line-height: 1.25;
 	text-decoration: none;
 }
 
 time {
-	@include len(font-size, 0.9rem);
+	@include rem-with-px-fallback(font-size, 0.9rem);
 	line-height: 1.5;
 }
 
 nav {
-	@include len(font-size, 0.9rem);
+	@include rem-with-px-fallback(font-size, 0.9rem);
 	line-height: 1.4;
-	@include wp(justify-content, center);
+	@include webkit-prefixed(justify-content, center);
 }
 
 nav a {
-	@include len(margin, 0.125rem 0.625rem);
-	@include len(padding, 0.125rem 0);
+	@include rem-with-px-fallback(margin, 0.125rem 0.625rem);
+	@include rem-with-px-fallback(padding, 0.125rem 0);
 }
 
 nav [aria-current] {
-	@include tc(color, ink);
+	@include theme-color(color, ink);
 	text-decoration: none;
 }
 
 nav [aria-current]::before {
 	content: "♥";
 	content: "♥" / "";
-	@include tc(color, rose);
+	@include theme-color(color, rose);
 	margin-right: 0.3em;
 }
+
+// --- Main content and portrait ---
 
 main {
 	display: block;
@@ -296,18 +308,18 @@ h2 {
 }
 
 h1 {
-	@include len(font-size, 2.25rem);
+	@include rem-with-px-fallback(font-size, 2.25rem);
 }
 
 h2 {
-	@include len(font-size, 1.4rem);
+	@include rem-with-px-fallback(font-size, 1.4rem);
 }
 
 .portrait {
 	position: relative;
 	float: right;
-	width: $pfp-size;
-	@include len(margin, 0.25rem 0 1.2rem 2rem);
+	width: $portrait-size;
+	@include rem-with-px-fallback(margin, 0.25rem 0 1.2rem 2rem);
 	text-align: center;
 
 	&::before {
@@ -315,14 +327,14 @@ h2 {
 		position: absolute;
 		top: -6px;
 		left: -6px;
-		width: $pfp-size + 12px;
-		height: $pfp-size + 12px;
+		width: $portrait-size + 12px;
+		height: $portrait-size + 12px;
 		width: calc(100% + 12px);
 		aspect-ratio: 1;
-		@include tc(background-color, rose);
+		@include theme-color(background-color, rose);
 		pointer-events: none;
-		// Places the inner stroke edge flush against the photo on all sides
-		@include mask(
+		// Scales the 108-unit viewBox (100-unit rect + 4-unit pad/side) so the 3px inner stroke edge sits flush on the photo: 1.08 * (12px - 3px) = 9.72px.
+		@include webkit-mask(
 			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 108 108'%3E%3Crect x='0' y='0' width='100' height='100' rx='6' fill='none' stroke='white' stroke-width='3' stroke-dasharray='10 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"),
 			$size: calc(108% - 9.72px) calc(108% - 9.72px)
 		);
@@ -332,16 +344,18 @@ h2 {
 		display: block;
 		width: 100%;
 		// Explicit height reserves space before load on legacy browsers without attribute aspect-ratio.
-		height: $pfp-size;
+		height: $portrait-size;
 		border-radius: 7.5px;
 	}
 
 	figcaption {
-		@include len(margin-top, 0.65rem);
-		@include tc(color, rose);
-		@include len(font-size, 0.95rem);
+		@include rem-with-px-fallback(margin-top, 0.65rem);
+		@include theme-color(color, rose);
+		@include rem-with-px-fallback(font-size, 0.95rem);
 	}
 }
+
+// --- Lists, blog posts, and donation tips ---
 
 li {
 	margin: 0.35em 0;
@@ -363,12 +377,12 @@ li::marker {
 
 .coin {
 	display: block;
-	@include tc(color, rose);
+	@include theme-color(color, rose);
 	font-size: 0.85em;
 }
 
 .addr-row {
-	@include wp(align-items, flex-start);
+	@include webkit-prefixed(align-items, flex-start);
 }
 
 .copy-addr {
@@ -378,16 +392,16 @@ li::marker {
 	width: 1.35rem;
 	height: 1.35rem;
 	margin-top: 0.12em;
-	@include len(margin-right, 0.4rem);
+	@include rem-with-px-fallback(margin-right, 0.4rem);
 	padding: 0;
 	border: 0;
 	border-radius: 50%;
 	background: transparent;
-	@include tc(color, rose);
+	@include theme-color(color, rose);
 	cursor: pointer;
 
 	@include hover-focus {
-		@include tc(background-color, btn-hover);
+		@include theme-color(background-color, btn-hover);
 	}
 
 	&::before {
@@ -397,9 +411,9 @@ li::marker {
 		left: 50%;
 		width: 0.85rem;
 		height: 0.85rem;
-		@include wp(transform, translate(-50%, -50%));
+		@include webkit-prefixed(transform, translate(-50%, -50%));
 		background: currentColor;
-		@include mask(
+		@include webkit-mask(
 			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3.5' width='8' height='10.5' rx='1.5'/%3E%3Cpath d='M6 3.5V2.5A1 1 0 0 1 7 1.5h2a1 1 0 0 1 1 1v1'/%3E%3C/g%3E%3C/svg%3E")
 		);
 		@media (forced-colors: active) {
@@ -414,7 +428,7 @@ li::marker {
 	&.copied::before {
 		width: 0.95rem;
 		height: 0.95rem;
-		@include wp(
+		@include webkit-prefixed(
 			mask-image,
 			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='white' d='M8 13.5C5.5 11.2 2 8.5 2 5.5a3 3 0 0 1 6-1.5 3 3 0 0 1 6 1.5c0 3-3.5 5.7-6 8z'/%3E%3C/svg%3E")
 		);
@@ -433,12 +447,14 @@ li::marker {
 }
 
 .posts time {
-	@include len(margin-right, 1rem);
+	@include rem-with-px-fallback(margin-right, 1rem);
 }
 
 .posts p {
-	@include len(margin-top, 0.3rem);
+	@include rem-with-px-fallback(margin-top, 0.3rem);
 }
+
+// --- Code blocks, media, and footer ---
 
 code,
 pre {
@@ -453,16 +469,16 @@ pre {
 
 code {
 	padding: 0.12em 0.35em;
-	@include tc(background-color, code-bg);
+	@include theme-color(background-color, code-bg);
 	border-radius: 0.25rem;
 }
 
 pre {
 	overflow: auto;
-	@include len(padding, 0.85rem 1rem);
-	@include tc(background-color, pre-bg);
+	@include rem-with-px-fallback(padding, 0.85rem 1rem);
+	@include theme-color(background-color, pre-bg);
 	border: 1px solid;
-	@include tc(border-color, pre-border);
+	@include theme-color(border-color, pre-border);
 	border-radius: 0.4rem;
 }
 
@@ -481,7 +497,7 @@ article video {
 
 footer {
 	clear: both;
-	@include len(margin-top, 1.35rem);
+	@include rem-with-px-fallback(margin-top, 1.35rem);
 	background-position: center 20px;
 }
 
@@ -490,50 +506,52 @@ footer img {
 	margin: auto;
 }
 
+// --- Responsive breakpoints ---
+
 @media (max-width: 64rem) {
 	nav {
-		@include len(font-size, 1.1rem);
+		@include rem-with-px-fallback(font-size, 1.1rem);
 	}
 
 	nav a {
-		@include len(margin, 0.2rem 0.45rem);
-		@include len(padding, 0.35rem 0.5rem);
+		@include rem-with-px-fallback(margin, 0.2rem 0.45rem);
+		@include rem-with-px-fallback(padding, 0.35rem 0.5rem);
 	}
 }
 
 // Keep the nav clear of the lace when readers increase letter spacing.
 @media (min-width: 39rem) and (max-width: 40rem) {
 	nav a {
-		@include len(margin, 0.2rem 0.25rem);
+		@include rem-with-px-fallback(margin, 0.2rem 0.25rem);
 	}
 }
 
 @media (max-width: 39rem) {
 	body {
-		@include len(padding, 1.5rem, min(1.5rem, 10vw));
-		@include len(font-size, 1.15rem);
+		@include rem-with-px-fallback(padding, 1.5rem, min(1.5rem, 10vw));
+		@include rem-with-px-fallback(font-size, 1.15rem);
 	}
 
 	header {
 		height: auto;
-		@include len(padding-bottom, 1.65rem);
-		@include wp(flex-direction, column);
-		@include wp(align-items, center);
-		@include len(margin-bottom, 1.8rem);
+		@include rem-with-px-fallback(padding-bottom, 1.65rem);
+		@include webkit-prefixed(flex-direction, column);
+		@include webkit-prefixed(align-items, center);
+		@include rem-with-px-fallback(margin-bottom, 1.8rem);
 	}
 
 	.name {
-		@include len(margin-bottom, 0.7rem);
+		@include rem-with-px-fallback(margin-bottom, 0.7rem);
 	}
 
 	h1 {
-		@include len(font-size, 1.6rem, clamp(1.5rem, 7vw, 1.875rem));
+		@include rem-with-px-fallback(font-size, 1.6rem, clamp(1.5rem, 7vw, 1.875rem));
 	}
 
 	.portrait {
 		width: 25vw;
-		max-width: $pfp-size;
-		@include len(margin-left, 0.8rem);
+		max-width: $portrait-size;
+		@include rem-with-px-fallback(margin-left, 0.8rem);
 
 		&::before {
 			height: auto;
@@ -542,11 +560,11 @@ footer img {
 
 	.portrait img {
 		height: 25vw;
-		max-height: $pfp-size;
+		max-height: $portrait-size;
 		border-radius: 4.5px;
 	}
 
 	.portrait figcaption {
-		@include len(font-size, 0.85rem);
+		@include rem-with-px-fallback(font-size, 0.85rem);
 	}
 }
