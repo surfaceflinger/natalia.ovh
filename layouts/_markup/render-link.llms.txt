@@ -1,1 +1,2 @@
+{{- /* Selected by Hugo for the llms output format. */ -}}
 {{- partial "text-link.html" . -}}

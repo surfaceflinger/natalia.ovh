@@ -5,7 +5,10 @@
 	@pages path_regexp page ^/(?:(contact|blog|blog/[^/.?#]+)/?)?$
 	@md_files path *.md
 
-	# Quoted parameter values can contain literal commas and semicolons.
+	# RFC 9110 Accept negotiation in CEL so stock Caddy needs no custom plugin (tested by tests/check-caddy.py).
+	# 1) Mask escaped quotes and drop quoted parameter values so commas/semicolons inside quotes never split ranges.
+	# 2) Split ranges and parse q weights (missing q -> 1.0; malformed/duplicate q -> -1.0 fails safe to HTML).
+	# 3) Pick the most specific HTML weight (text/html > text/* > */*) and match only if text/markdown > 0 and >= HTML.
 	@markdown <<CEL
 		cel.bind(chunks, {http.request.header.Accept}.lowerAscii().split(r'\\')
 		    .map(part, part.replace(r'\"', '_')).join('_').split('"'),

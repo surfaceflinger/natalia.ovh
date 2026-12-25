@@ -1,3 +1,4 @@
+{{- /* Side-effect partial: publishes oembed.json, manifest.json, and discord-embed.json; renders no HTML. */ -}}
 {{- $oembed := dict "version" "1.0" "type" "link" "author_name" "nat" "author_url" site.BaseURL
 	"provider_name" site.Title "provider_url" site.BaseURL -}}
 {{- (resources.FromString "oembed.json" (jsonify $oembed)).Publish -}}
@@ -11,15 +12,25 @@
 	"start_url" "/" "scope" "/" "display" "browser" "background_color" "#211b1f" "theme_color" "#211b1f" "icons" $icons -}}
 {{- (resources.FromString "manifest.json" (jsonify $manifest)).Publish -}}
 
+{{- /* Discord Components v2 type and button-style IDs. */ -}}
+{{- $typeActionRow := 1 -}}
+{{- $typeButton := 2 -}}
+{{- $styleLinkButton := 5 -}}
+{{- $typeSection := 9 -}}
+{{- $typeTextDisplay := 10 -}}
+{{- $typeThumbnail := 11 -}}
+{{- $typeSeparator := 14 -}}
+{{- $typeContainer := 17 -}}
+
 {{- $text := printf "# [%s](%s)\n%s" site.Title site.BaseURL site.Params.description -}}
-{{- $image := dict "type" 11 "media" (dict "url" (absURL "assets/img/icon-512.png")) -}}
-{{- $section := dict "type" 9 "components" (slice (dict "type" 10 "content" $text)) "accessory" $image -}}
+{{- $image := dict "type" $typeThumbnail "media" (dict "url" (absURL "assets/img/icon-512.png")) -}}
+{{- $section := dict "type" $typeSection "components" (slice (dict "type" $typeTextDisplay "content" $text)) "accessory" $image -}}
 {{- $buttons := slice -}}
 {{- range slice (slice "Blog" "blog/") (slice "Contact" "contact/") (slice "RSS" "rss.xml") -}}
-	{{- $buttons = $buttons | append (dict "type" 2 "style" 5 "label" (index . 0) "url" (absURL (index . 1))) -}}
+	{{- $buttons = $buttons | append (dict "type" $typeButton "style" $styleLinkButton "label" (index . 0) "url" (absURL (index . 1))) -}}
 {{- end -}}
-{{- $row := dict "type" 1 "components" $buttons -}}
-{{- $card := dict "type" 17 "accent_color" 0xf2a3b9 "components" (slice $section (dict "type" 14) $row) -}}
+{{- $row := dict "type" $typeActionRow "components" $buttons -}}
+{{- $card := dict "type" $typeContainer "accent_color" 0xf2a3b9 "components" (slice $section (dict "type" $typeSeparator) $row) -}}
 {{- $json := jsonify (dict "component" $card) -}}
 {{- if ge (len $json) 3000 }}{{ errorf "Discord embed must be under 3,000 bytes" }}{{ end -}}
 {{- (resources.FromString "discord-embed.json" $json).Publish -}}

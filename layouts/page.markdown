@@ -1,3 +1,4 @@
+{{- /* Double htmlEscape compensates for HTMLToMarkdown and the Markdown reader each decoding entities. */ -}}
 {{- if not .Draft -}}
 {{ printf "<h1>%s</h1>" (.Title | htmlEscape | htmlEscape) | transform.HTMLToMarkdown }}
 

@@ -1,4 +1,5 @@
 {{ define "main" }}
+	{{- /* Publishes manifest.json, oembed.json, and discord-embed.json as build side effects. */ -}}
 	{{- partial "discovery.html" . }}
 	<figure class="portrait">
 		<img src="{{ site.Params.avatar }}" width="150" height="150" alt="nat" />

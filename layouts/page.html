@@ -1,4 +1,5 @@
 {{ define "main" }}
+	{{/* Only /contact and /blog/<slug>/ are supported pages; new top-level pages also need Caddyfile and structured-data.html updates. */ -}}
 	{{ $contact := eq .Path "/contact" }}
 	{{ if and (not $contact) (not .Draft) }}
 		{{ if or (eq .Params.render false) .Params.hidden }}
