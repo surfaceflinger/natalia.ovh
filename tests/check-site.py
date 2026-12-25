@@ -414,6 +414,138 @@ class SiteContractTests(unittest.TestCase):
                 # dropping a coin from llms.txt.
                 self.assertIn(entry, text)
 
+    def test_discovery_manifests_and_robots(self):
+        """manifest.json, oembed.json, discord-embed.json, and robots.txt match contracts."""
+        site = self.production
+
+        manifest = json.loads(site.read_url_file("/manifest.json"))
+        self.assertEqual(manifest["start_url"], "/")
+        icon_srcs = [icon["src"] for icon in manifest["icons"]]
+        self.assertEqual(
+            icon_srcs, ["/assets/img/icon-192.png", "/assets/img/icon-512.png"]
+        )
+        for src in icon_srcs:
+            self.assertTrue((site.root / src.lstrip("/")).is_file(), f"missing {src}")
+
+        oembed = json.loads(site.read_url_file("/oembed.json"))
+        self.assertEqual(oembed["version"], "1.0")
+        self.assertEqual(oembed["type"], "link")
+        self.assertEqual(oembed["author_url"], site.base_url + "/")
+
+        discord_raw = site.read_url_file("/discord-embed.json")
+        self.assertLess(len(discord_raw.encode("utf-8")), 3000)
+        card = json.loads(discord_raw)["component"]
+        self.assertEqual(card["type"], 17)
+        buttons = [
+            btn
+            for comp in card["components"]
+            if comp.get("type") == 1
+            for btn in comp.get("components", [])
+        ]
+        self.assertEqual([b["label"] for b in buttons], ["Blog", "Contact", "RSS"])
+        for btn in buttons:
+            self.assertEqual(btn["type"], 2)
+            self.assertEqual(btn["style"], 5)
+
+        robots = site.read_url_file("/robots.txt")
+        self.assertIn("Disallow: /syf/", robots)
+        self.assertIn(f"Sitemap: {site.base_url}/sitemap.xml", robots)
+
+    def test_head_ordering_and_accessibility(self):
+        """Pages preserve dual charsets, favicon/theme-color order, skip link, and aria-current."""
+        for site, url_path in self.page_samples:
+            with self.subTest(site=site.label, page=url_path):
+                doc = site.html(url_path)
+                head_html = str(doc.head)
+
+                self.assertIsNotNone(doc.select_one('meta[charset="utf-8"]'))
+                self.assertIsNotNone(
+                    doc.select_one(
+                        'meta[http-equiv="Content-Type"][content="text/html; charset=utf-8"]'
+                    )
+                )
+                self.assertLess(
+                    head_html.index("/assets/img/icon-64.png"),
+                    head_html.index("/assets/img/bow.svg"),
+                )
+                self.assertLess(
+                    head_html.index('media="(prefers-color-scheme: light)"'),
+                    head_html.index('content="#f2a3b9"'),
+                )
+                preloads = doc.select('link[rel="preload"][as="font"]')
+                self.assertEqual(len(preloads), 2)
+                for preload in preloads:
+                    self.assertTrue(preload.has_attr("crossorigin"))
+
+                self.assertIsNotNone(doc.select_one('a.skip[href="#main"]'))
+                current_links = [
+                    a["href"] for a in doc.select('nav a[aria-current="page"]')
+                ]
+                if url_path == "/404.html":
+                    self.assertEqual(current_links, [])
+                elif url_path.startswith("/blog/"):
+                    self.assertEqual(current_links, ["/blog/"])
+                else:
+                    self.assertEqual(current_links, [url_path])
+
+        contact = self.production.html("/contact/")
+        for a in contact.select('main a[href^="https://"]'):
+            self.assertEqual(a.get("rel"), ["noopener", "noreferrer", "external"])
+            self.assertIn(a.get_text(), a.get("aria-label", ""))
+
+    def test_css_legacy_browser_invariants(self):
+        """Compiled main.css keeps Vita/PSP fallbacks, integer rgb(), and separate hover/focus."""
+        css = self.production.read_url_file("/assets/css/main.css")
+
+        self.assertIsNone(
+            re.search(r"rgb\(\s*\d*\.\d+", css),
+            "compiled CSS contains fractional rgb() channels",
+        )
+        self.assertIsNone(
+            re.search(r":hover\s*,\s*[^\{]*:focus-visible", css),
+            ":hover and :focus-visible must stay in separate rule blocks",
+        )
+        self.assertIn('background-image: url("../img/trim.png");', css)
+        self.assertIn("background-repeat: repeat-x;", css)
+        self.assertIn("display: -webkit-flex;\n  display: flex;", css)
+        self.assertIn("-webkit-mask-image:", css)
+        self.assertIn("-webkit-transform:", css)
+        self.assertIn("max-width: 768px;\n  max-width: 48rem;", css)
+        self.assertIn(
+            "background-color: #211b1f;\n  background-color: var(--paper);", css
+        )
+        self.assertIn("font-display: fallback;", css)
+        self.assertLess(
+            css.index("petit-formal-script.woff2"),
+            css.index('petit-formal-script.woff"'),
+        )
+
+    def test_site_js_is_es3_compatible(self):
+        """site.js avoids ES5+/ES6+ syntax tokens so PSP NetFront can parse the whole file."""
+        js = self.production.read_url_file("/assets/js/site.js")
+        # Strip line/block comments and string literals before scanning syntax tokens.
+        stripped = re.sub(
+            r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+            " ",
+            js,
+            flags=re.DOTALL,
+        )
+        forbidden = [
+            (
+                r"\b(?:const|let|class|import|export|async|await|yield)\b",
+                "ES6+ keyword",
+            ),
+            (r"=>", "arrow function"),
+            (r"`", "template literal"),
+            (r"\.\.\.", "spread/rest operator"),
+            (r",\s*[\}\]]", "ES5 trailing comma"),
+        ]
+        for pattern, label in forbidden:
+            self.assertIsNone(
+                re.search(pattern, stripped),
+                f"site.js contains forbidden {label}",
+            )
+
 
 class FixtureSiteTests(unittest.TestCase):
     """Regression tests driven by the synthetic multi-post site in tests/fixtures/."""

@@ -36,6 +36,12 @@ class OriginHandler(http.server.BaseHTTPRequestHandler):
     """Stand-in for GitHub Pages: replies with the exact path Caddy sent upstream."""
 
     def do_GET(self):
+        if self.path == "/redirect-test":
+            self.send_response(301)
+            self.send_header("Location", "https://natalia.ovh/contact/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         body = self.path.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -48,6 +54,11 @@ class OriginHandler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *_args):
         pass
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_args, **_kwargs):
+        return None
 
 
 def free_loopback_port():
@@ -149,7 +160,9 @@ class RunningProxy:
             self.temp_dir.cleanup()
 
     def opener(self):
-        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), NoRedirectHandler()
+        )
 
     def logs(self):
         if self.log_file is None:
@@ -424,6 +437,16 @@ class CaddyNegotiationTests(unittest.TestCase):
             accept="text/markdown",
             upstream_path="/assets/css/main.css",
         )
+
+    def test_security_and_redirect_headers(self):
+        """Responses include nosniff and strip upstream origin host from Location redirects."""
+        status, headers, _body = self.proxy.fetch("/", "text/html")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("X-Content-Type-Options"), "nosniff")
+
+        status, headers, _body = self.proxy.fetch("/redirect-test", "text/html")
+        self.assertEqual(status, 301)
+        self.assertEqual(headers.get("Location"), "/contact/")
 
 
 def main():
