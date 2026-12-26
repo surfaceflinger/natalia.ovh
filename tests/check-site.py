@@ -190,6 +190,31 @@ class SiteContractTests(unittest.TestCase):
                 self.assertEqual(node["url"], expected_url)
                 self.assertEqual(node["@type"], schema_type)
 
+    def test_person_profile_metadata(self):
+        """Person JSON-LD and llms.txt expose the same profile and link back."""
+        home = self.production.html("/")
+        graph = json.loads(
+            home.select_one('script[type="application/ld+json"]').string
+        )["@graph"]
+        person = next(node for node in graph if node.get("@type") == "Person")
+        profile = page_schema_node(home)
+
+        self.assertEqual(person["mainEntityOfPage"]["@id"], profile["@id"])
+        self.assertEqual(profile["mainEntity"]["@id"], person["@id"])
+
+        llms = self.production.read_url_file("/llms.txt")
+        expected_lines = [
+            f"- name: {person['name']}",
+            f"- nickname: {person['alternateName']}",
+            f"- description: {person['description']}",
+            f"- occupation: {person['hasOccupation']['name']}",
+            f"- works at: [{person['worksFor']['name']}]({person['worksFor']['url']})",
+            f"- open to: {person['seeks']['name'].lower()}",
+            f"- knows about: {', '.join(person['knowsAbout'])}",
+        ]
+        for line in expected_lines:
+            self.assertIn(line, llms)
+
     def test_social_preview_cards(self):
         """Pages use compact summary cards pointing at the generated site icon."""
         for site, url_path in self.page_samples:
@@ -389,7 +414,7 @@ class SiteContractTests(unittest.TestCase):
                     self.assertEqual(current_links, [url_path])
 
         contact = self.production.html("/contact/")
-        for a in contact.select('main a[href^="https://"]'):
+        for a in contact.select('main a[href^="https://"], main a[href^="discord:"]'):
             self.assertEqual(a.get("rel"), ["noopener", "noreferrer", "external"])
             self.assertIn(a.get_text(), a.get("aria-label", ""))
 

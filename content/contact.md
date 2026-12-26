@@ -11,11 +11,11 @@ tips = [
 ]
 +++
 
-- email: <a href="mailto:nat@nekopon.pl" aria-label="Email: nat@nekopon.pl">nat@nekopon.pl</a>
-- telegram: <a href="https://t.me/natpilled" rel="noopener noreferrer external" aria-label="Telegram: @natpilled">@natpilled</a>
+- telegram: <a href="https://t.me/natpilled" rel="noopener noreferrer external" aria-label="Telegram: @natpilled">@natpilled</a> (quick)
+- discord: <a href="discord://-/users/284733056789512202" rel="noopener noreferrer external" aria-label="Discord: @natpilled">@natpilled</a> (quick)
+- irc: `/msg nat` on <a href="https://libera.chat/guides/connect" rel="noopener noreferrer external" aria-label="IRC: libera.chat">libera.chat</a> (quick, pc only)
+- email: <a href="mailto:nat@nekopon.pl" aria-label="Email: nat@nekopon.pl">nat@nekopon.pl</a> (async, fast on pc)
 - fedi: <a href="https://gts.blahaj.pl/@nat" rel="noopener noreferrer external" aria-label="Fediverse: gts.blahaj.pl/@nat">gts.blahaj.pl/@nat</a>
-- discord: <a href="https://discordlookup.com/user/284733056789512202" rel="noopener noreferrer external" aria-label="Discord: @natpilled">@natpilled</a>
-- irc: `/msg nat` on <a href="https://libera.chat/guides/connect" rel="noopener noreferrer external" aria-label="IRC: libera.chat">libera.chat</a>
 - github: <a href="https://github.com/surfaceflinger" rel="noopener noreferrer external" aria-label="GitHub: surfaceflinger">surfaceflinger</a>
 
 if u want to do pgp memery then please use signify/age instead (github url + <a href="https://github.com/surfaceflinger.keys" rel="noopener noreferrer external" aria-label="GitHub keys: .keys">.keys</a> to get pubkeys) (or just use

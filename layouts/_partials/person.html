@@ -1,0 +1,16 @@
+{{- $root := strings.TrimSuffix "/" site.BaseURL -}}
+{{- $person := dict "@id" (print $root "#person") -}}
+{{- return (merge $person (dict
+	"@type" "Person"
+	"name" "Natalia"
+	"alternateName" "nat"
+	"description" "DevOps and Linux generalist working across desktop and server systems, with interests in open source, cybersecurity and cryptography."
+	"url" site.BaseURL
+	"image" site.Params.avatar
+	"sameAs" (slice site.Params.fediverse "https://t.me/natpilled" "https://github.com/surfaceflinger")
+	"knowsAbout" (slice "Linux" "NixOS" "Nix" "Talos Linux" "OpenBSD" "DevOps" "System administration" "Open source software" "Cybersecurity" "Cryptocurrencies" "Vibecoding" "AI" "LLMs" "Local LLMs" "Kubernetes" "AWS" "High availability")
+	"mainEntityOfPage" (dict "@id" (print site.Home.Permalink "#webpage"))
+	"hasOccupation" (dict "@type" "Occupation" "name" "DevOps")
+	"worksFor" (dict "@type" "Organization" "name" "Insy" "url" "https://insy.io")
+	"seeks" (dict "@type" "Demand" "name" "Additional work")
+)) -}}

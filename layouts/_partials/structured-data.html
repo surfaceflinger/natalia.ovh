@@ -1,13 +1,7 @@
 {{- $root := strings.TrimSuffix "/" site.BaseURL -}}
 {{- $person := dict "@id" (print $root "#person") -}}
 {{- $website := dict "@id" (print $root "#website") -}}
-{{- $author := merge $person (dict
-	"@type" "Person"
-	"name" "nat"
-	"url" site.BaseURL
-	"image" site.Params.avatar
-	"sameAs" (slice site.Params.fediverse "https://t.me/natpilled" "https://github.com/surfaceflinger")
-) -}}
+{{- $author := partial "person.html" . -}}
 {{- $site := merge $website (dict
 	"@type" "WebSite"
 	"url" site.BaseURL

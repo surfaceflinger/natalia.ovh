@@ -9,6 +9,17 @@
 - [Contact]({{ "contact/" | absURL }})
 - [RSS feed]({{ "rss.xml" | absURL }})
 
+## Profile
+{{- $person := partial "person.html" . }}
+
+- name: {{ $person.name }}
+- nickname: {{ $person.alternateName }}
+- description: {{ $person.description }}
+- occupation: {{ $person.hasOccupation.name }}
+- works at: [{{ $person.worksFor.name }}]({{ $person.worksFor.url }})
+- open to: {{ lower $person.seeks.name }}
+- knows about: {{ delimit $person.knowsAbout ", " }}
+
 ## About nat
 
 {{ partial "bio.html" . | transform.HTMLToMarkdown }}
