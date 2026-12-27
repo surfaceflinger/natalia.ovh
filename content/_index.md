@@ -18,4 +18,4 @@ My previous work was focused on AWS for various clients, and I picked up some ce
 
 My hobbies and interests include FOSS, Vibecoding, AI, cybersecurity, cryptocurrencies, cryptography, OSINT, public transport, hacking/customizing consumer hardware. I've also been addicted to Minecraft since 2011 and somehow I still haven't killed the ender dragon in singleplayer.
 
-Feel free to [DM me](/contact/) about work or anything else (˶˃ ᵕ ˂˶) .ᐟ.ᐟ
+Feel free to [DM me](/contact/) about work or anything else <span aria-hidden="true">(˶˃ ᵕ ˂˶) .ᐟ.ᐟ</span>
